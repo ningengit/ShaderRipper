@@ -89,21 +89,60 @@ powershell -ExecutionPolicy Bypass -File tools\fetch-tools.ps1
 
 ## Known Limitations
 
-- **Unix packaging & macOS `.app` bundle:** `.zip` archives produced on Windows do not preserve POSIX executable permission bits and do not contain a macOS `.app` bundle. Proper `.tar.gz` archives and `.app` bundles can only be produced reliably on Linux/macOS (planned for CI in the next stage). As a safety net, ShaderRipper sets executable bits on bundled tools at startup on Linux/macOS via `File.SetUnixFileMode`.
-- **macOS Gatekeeper / quarantine:** Downloaded unsigned binaries on macOS may fail to launch with a quarantine error. When a tool fails to start on macOS, ShaderRipper logs the exact command hint: `xattr -d com.apple.quarantine "<path>"`.
+- **macOS unsigned `.app` bundle & Gatekeeper:** The macOS `.app` bundle built in CI is unsigned and unnotarized. After downloading and extracting `ShaderRipper-osx-arm64-app.tar.gz` (or `osx-x64`), clear the quarantine attribute before opening:
+  ```bash
+  xattr -dr com.apple.quarantine ShaderRipper.app
+  open ShaderRipper.app
+  ```
+  Alternatively, right-click `ShaderRipper.app` -> **Open**, and if macOS blocks it, go to **System Settings -> Privacy & Security -> Open Anyway**. If a native shader tool fails to start due to quarantine, ShaderRipper logs the exact `xattr -d com.apple.quarantine "<path>"` hint.
+- **Intel macOS runner sunset:** GitHub's `macos-15-intel` runner is scheduled for retirement in **November 2027**; future releases will transition to Apple Silicon (`osx-arm64`) once Intel runners are retired.
+- **Windows-built `.zip` vs CI `.tar.gz`:** `.zip` archives produced locally on Windows via `scripts/publish.ps1` do not preserve POSIX executable permission bits; CI packages `.tar.gz` archives via `scripts/package-unix.sh` on Linux/macOS. As a safety net, ShaderRipper sets executable bits on bundled tools at startup on Linux/macOS via `File.SetUnixFileMode`.
 - **`fxc.exe` verification:** Windows SDK `fxc.exe` recompilation checks are optional and Windows-only; non-Windows runs skip them cleanly.
-- **Native tools on non-Windows RIDs:** Only `win-x64` binaries are committed today; `linux-x64`, `osx-arm64`, and `osx-x64` packages emit a clear warning during publish and degrade gracefully until native tools are supplied in `tools/<rid>/`, Settings, or `PATH`.
+- **Native tools on non-Windows RIDs:** Only `win-x64` binaries are committed in git; Linux and macOS native tools are built from pinned sources in CI (`tools/tool-sources.json`, tag `vulkan-sdk-1.4.363.0`) and cached/attached to releases.
+
+## Linux Runtime Dependencies & Packaging Choice
+
+Avalonia relies on X11 (directly or via XWayland) and Skia/fontconfig on Linux:
+
+- **Debian / Ubuntu / derivatives:**
+  ```bash
+  sudo apt install libx11-6 libice6 libsm6 libfontconfig1
+  ```
+- **Fedora / RHEL / Rocky Linux:**
+  ```bash
+  sudo dnf install libICE libSM fontconfig
+  ```
+
+**Why `.tar.gz` instead of AppImage as the first Linux package:**
+- Avoids the `libfuse2` / FUSE2 runtime dependency that is not preinstalled on Ubuntu 22.04+/24.04+ and many containers.
+- Ships both the GUI (`ShaderRipper.App`) and CLI (`ShaderRipper.Cli`) cleanly in one directory alongside `tools/linux-x64/` so users can inspect, script, or swap custom binaries easily.
+- Preserves POSIX execute permissions natively with zero extra packaging tooling (`appimagetool`) in CI.
+
+## Native Tool Building & CI Smoke Test
+
+- **Rebuild `dxbc_compiler` (`third_party/dxbc-spirv` via `tools/dxbc-spirv/CMakeLists.txt`):**
+  ```powershell
+  pwsh ./tools/build-native.ps1 -Target dxbc
+  ```
+- **Build all native tools (`dxbc-spirv` + pinned Khronos `vulkan-sdk-1.4.363.0` from `tools/tool-sources.json`):**
+  ```powershell
+  pwsh ./tools/build-native.ps1 -Target all -Rid linux-x64 -OutputDir tools/linux-x64
+  ```
+- **Pre-fetch verified Khronos source archives:**
+  ```powershell
+  pwsh ./tools/fetch-tools.ps1 -NativeSources
+  ```
+- **Run end-to-end smoke test (original fixtures in `tests/fixtures/`, no Unity data needed):**
+  ```powershell
+  dotnet run --project ShaderRipper.Cli -- --smoke-test tests/fixtures
+  ```
 
 ## Optional Local Setup
 
 - **Test data config (`testdata.json`):** Copy `testdata.example.json` to `testdata.json` (git-ignored) and fill in your local sample build or game paths.
 - **Unity editors:** Optional; only needed if dumping custom TypeTrees (see `docs/TypeTreeSource.md`).
 - **Windows SDK `fxc.exe`:** Optional; Windows-only, used by CLI verification spikes to recompile emitted HLSL.
-- **Visual Studio C++ Build Tools (2022/2026):** Optional; only needed to rebuild `tools/dxbc_compiler.exe` from `third_party/dxbc-spirv`:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\build-native.ps1
-```
+- **Visual Studio C++ Build Tools (2022/2026) / CMake + Ninja:** Optional; needed only to rebuild native tools locally.
 
 ## Third-Party Licenses
 
