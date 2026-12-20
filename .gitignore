@@ -16,8 +16,14 @@ local_reports/
 exports/
 cache/
 
-# Native tool build intermediates
+# Native tool build intermediates and non-Windows CI tool binaries
 third_party/dxbc-spirv/build-native/
+tools/build/
+tools/build-cache/
+tools/win-x64/
+tools/linux-x64/
+tools/osx-arm64/
+tools/osx-x64/
 
 # Safety net: never commit installers or reference archives
 *.zip
@@ -28,6 +34,9 @@ third_party/dxbc-spirv/build-native/
 *.iso
 *.dmg
 
-# Keep native tools and verification hashes tracked
+# Keep Windows native tools, build scripts, pinned source metadata, and verification hashes tracked
 !tools/*.exe
 !tools/*.sha256
+!tools/*.json
+!tools/*.ps1
+!tools/dxbc-spirv/CMakeLists.txt
