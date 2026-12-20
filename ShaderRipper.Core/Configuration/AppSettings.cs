@@ -7,10 +7,10 @@ namespace ShaderRipper.Core.Configuration;
 /// </summary>
 public sealed class AppSettings
 {
-    public const string DefaultSpirvCrossPath = "tools/spirv-cross.exe";
-    public const string DefaultGlslangValidatorPath = "tools/glslangValidator.exe";
-    public const string DefaultSpirvValPath = "tools/spirv-val.exe";
-    public const string DefaultDxbcCompilerPath = "tools/dxbc_compiler.exe";
+    public static string DefaultSpirvCrossPath => ToolLocator.GetDefaultRelativeToolPath(ToolLocator.SpirvCross);
+    public static string DefaultGlslangValidatorPath => ToolLocator.GetDefaultRelativeToolPath(ToolLocator.GlslangValidator);
+    public static string DefaultSpirvValPath => ToolLocator.GetDefaultRelativeToolPath(ToolLocator.SpirvVal);
+    public static string DefaultDxbcCompilerPath => ToolLocator.GetDefaultRelativeToolPath(ToolLocator.DxbcCompiler);
     public const string DefaultClassDataTpkPath = "tools/classdata.tpk";
 
     private static readonly JsonSerializerOptions JsonOptions = new()

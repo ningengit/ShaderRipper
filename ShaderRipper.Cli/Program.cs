@@ -26,6 +26,8 @@ internal static class Program
             // Ignore when stdout is redirected or the platform console does not support encoding changes.
         }
 
+        ShaderRipper.Core.Configuration.ToolLocator.EnsureBundledToolsExecutable();
+
         string? rootArg = null;
         string? outArg = null;
         string? tpkArg = null;

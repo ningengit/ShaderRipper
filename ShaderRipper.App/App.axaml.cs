@@ -25,6 +25,7 @@ public partial class App : Application
         {
             var settings = AppSettings.Load();
             var logger = new ShaderRipperLogger();
+            ToolLocator.EnsureBundledToolsExecutable(logger);
             var realLoader = new BundleLoader(logger);
             var demoLoader = new FakeBundleLoader();
             var conversionService = ShaderConversionService.FromAppSettings(settings, logger);

@@ -54,7 +54,12 @@ public static class ExternalProcessRunner
             using var process = new Process { StartInfo = psi };
             if (!process.Start())
             {
-                return new ExternalProcessResult(-1, string.Empty, string.Empty, false, $"Failed to start '{executablePath}'.");
+                string startErr = $"Failed to start '{executablePath}'.";
+                if (OperatingSystem.IsMacOS())
+                {
+                    startErr += $" macOS quarantine hint: run \"xattr -d com.apple.quarantine \\\"{executablePath}\\\"\" in Terminal and retry.";
+                }
+                return new ExternalProcessResult(-1, string.Empty, string.Empty, false, startErr);
             }
 
             Task<string> stdOutTask = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
@@ -96,8 +101,17 @@ public static class ExternalProcessRunner
         }
         catch (Exception ex)
         {
-            return new ExternalProcessResult(-1, string.Empty, string.Empty, false, ex.Message);
+            return new ExternalProcessResult(-1, string.Empty, string.Empty, false, FormatLaunchError(executablePath, ex, OperatingSystem.IsMacOS()));
         }
+    }
+
+    public static string FormatLaunchError(string executablePath, Exception ex, bool isMacOs)
+    {
+        if (isMacOs)
+        {
+            return $"{ex.Message} macOS quarantine hint: run \"xattr -d com.apple.quarantine \\\"{executablePath}\\\"\" in Terminal and retry.";
+        }
+        return ex.Message;
     }
 
     private static void TryKillTree(Process process)

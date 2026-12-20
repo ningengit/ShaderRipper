@@ -67,18 +67,36 @@ public sealed class StubExporterAndLoaderTests
     [Fact]
     public void ToolPathValidator_FlagsMissingExecutables()
     {
-        var settings = new AppSettings
+        string emptyDir = Path.Combine(Path.GetTempPath(), "ShaderRipperEmptyTools_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(emptyDir);
+        try
         {
-            SpirvCrossPath = "nonexistent/spirv-cross.exe",
-            GlslangValidatorPath = "nonexistent/glslangValidator.exe"
-        };
+            var settings = new AppSettings
+            {
+                DxbcCompilerPath = "nonexistent/dxbc_compiler",
+                SpirvCrossPath = "nonexistent/spirv-cross",
+                GlslangValidatorPath = "nonexistent/glslangValidator"
+            };
 
-        ToolValidationResult result = ToolPathValidator.Validate(settings);
+            ToolValidationResult result = ToolPathValidator.Validate(
+                settings,
+                baseDirectory: emptyDir,
+                currentDirectory: emptyDir,
+                pathEnvironment: string.Empty);
 
-        Assert.False(result.SpirvCrossExists);
-        Assert.False(result.GlslangExists);
-        Assert.False(result.AllToolsAvailable);
-        Assert.Equal(2, result.Warnings.Count);
+            Assert.False(result.DxbcCompilerExists);
+            Assert.False(result.SpirvCrossExists);
+            Assert.False(result.GlslangExists);
+            Assert.False(result.AllToolsAvailable);
+            Assert.Equal(3, result.Warnings.Count);
+        }
+        finally
+        {
+            if (Directory.Exists(emptyDir))
+            {
+                Directory.Delete(emptyDir, recursive: true);
+            }
+        }
     }
 
     [Fact]

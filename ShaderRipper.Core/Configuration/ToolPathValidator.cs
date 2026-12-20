@@ -12,60 +12,72 @@ public sealed record ToolValidationResult(
     bool DxbcCompilerExists = true,
     string ResolvedDxbcCompilerPath = "",
     bool SpirvValExists = true,
-    string ResolvedSpirvValPath = "")
+    string ResolvedSpirvValPath = "",
+    string Rid = "",
+    bool NativeToolsSupported = true)
 {
     public bool AllToolsAvailable => SpirvCrossExists && GlslangExists && DxbcCompilerExists && SpirvValExists;
 }
 
 /// <summary>
-/// Verifies whether configured external executables exist on disk.
+/// Verifies whether external shader conversion tools can be located via <see cref="ToolLocator"/>.
 /// </summary>
 public static class ToolPathValidator
 {
-    public static ToolValidationResult Validate(AppSettings settings)
+    public static ToolValidationResult Validate(
+        AppSettings settings,
+        string? baseDirectory = null,
+        string? currentDirectory = null,
+        string? pathEnvironment = null,
+        string? ridOverride = null,
+        bool? isWindowsOverride = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
 
-        string resolvedDxbcCompiler = AppSettings.ResolvePath(settings.DxbcCompilerPath);
-        string resolvedSpirvCross = AppSettings.ResolvePath(settings.SpirvCrossPath);
-        string resolvedGlslang = AppSettings.ResolvePath(settings.GlslangValidatorPath);
-        string resolvedSpirvVal = AppSettings.ResolvePath(settings.SpirvValPath);
+        ToolLocationResult dxbc = ToolLocator.Locate(ToolLocator.DxbcCompiler, settings.DxbcCompilerPath, baseDirectory, currentDirectory, pathEnvironment, ridOverride, isWindowsOverride);
+        ToolLocationResult spirv = ToolLocator.Locate(ToolLocator.SpirvCross, settings.SpirvCrossPath, baseDirectory, currentDirectory, pathEnvironment, ridOverride, isWindowsOverride);
+        ToolLocationResult glslang = ToolLocator.Locate(ToolLocator.GlslangValidator, settings.GlslangValidatorPath, baseDirectory, currentDirectory, pathEnvironment, ridOverride, isWindowsOverride);
+        ToolLocationResult spirvVal = ToolLocator.Locate(ToolLocator.SpirvVal, settings.SpirvValPath, baseDirectory, currentDirectory, pathEnvironment, ridOverride, isWindowsOverride);
 
-        bool dxbcExists = !string.IsNullOrEmpty(resolvedDxbcCompiler) && File.Exists(resolvedDxbcCompiler);
-        bool spirvExists = !string.IsNullOrEmpty(resolvedSpirvCross) && File.Exists(resolvedSpirvCross);
-        bool glslangExists = !string.IsNullOrEmpty(resolvedGlslang) && File.Exists(resolvedGlslang);
-        bool spirvValExists = !settings.ValidateSpirv || (!string.IsNullOrEmpty(resolvedSpirvVal) && File.Exists(resolvedSpirvVal));
-
+        bool spirvValOk = !settings.ValidateSpirv || spirvVal.Found;
         var warnings = new List<string>();
-        if (!dxbcExists)
+
+        if (!dxbc.NativeToolsSupported && (!dxbc.Found || !spirv.Found || !glslang.Found))
         {
-            warnings.Add($"dxbc_compiler.exe not found at '{resolvedDxbcCompiler}'. DXBC conversion will fall back to disassembly until configured in Settings.");
+            warnings.Add($"No native tools available for {dxbc.Rid}. Configure tool paths manually in Settings or on PATH; missing converters will degrade to disassembly stubs / unsupported.");
         }
 
-        if (!spirvExists)
+        if (!dxbc.Found)
         {
-            warnings.Add($"spirv-cross.exe not found at '{resolvedSpirvCross}'. DXBC/Vulkan/GLSL conversion will fall back until configured in Settings.");
+            warnings.Add($"{dxbc.MissingReason} DXBC conversion will fall back to disassembly until configured in Settings.");
         }
 
-        if (!glslangExists)
+        if (!spirv.Found)
         {
-            warnings.Add($"glslangValidator.exe not found at '{resolvedGlslang}'. GLSL/GLES conversion will fail until configured in Settings.");
+            warnings.Add($"{spirv.MissingReason} DXBC/Vulkan/GLSL conversion will fall back until configured in Settings.");
         }
 
-        if (settings.ValidateSpirv && !spirvValExists)
+        if (!glslang.Found)
         {
-            warnings.Add($"spirv-val.exe not found at '{resolvedSpirvVal}' (optional SPIR-V validation enabled).");
+            warnings.Add($"{glslang.MissingReason} GLSL/GLES conversion will fail until configured in Settings.");
+        }
+
+        if (settings.ValidateSpirv && !spirvValOk)
+        {
+            warnings.Add($"{spirvVal.MissingReason} (optional SPIR-V validation enabled).");
         }
 
         return new ToolValidationResult(
-            spirvExists,
-            resolvedSpirvCross,
-            glslangExists,
-            resolvedGlslang,
+            spirv.Found,
+            spirv.ResolvedPath,
+            glslang.Found,
+            glslang.ResolvedPath,
             warnings,
-            dxbcExists,
-            resolvedDxbcCompiler,
-            spirvValExists,
-            resolvedSpirvVal);
+            dxbc.Found,
+            dxbc.ResolvedPath,
+            spirvValOk,
+            spirvVal.ResolvedPath,
+            dxbc.Rid,
+            dxbc.NativeToolsSupported);
     }
 }

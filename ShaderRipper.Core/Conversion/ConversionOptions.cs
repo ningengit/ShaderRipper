@@ -10,7 +10,7 @@ namespace ShaderRipper.Core.Conversion;
 /// </summary>
 public sealed record ConversionOptions
 {
-    public const string DefaultDxbcCompilerPath = "tools/dxbc_compiler.exe";
+    public static string DefaultDxbcCompilerPath => ToolLocator.GetDefaultRelativeToolPath(ToolLocator.DxbcCompiler);
 
     public static readonly IReadOnlyList<GraphicsBackend> DefaultBackendPriorityOrder =
     [
@@ -57,10 +57,10 @@ public sealed record ConversionOptions
 
         return new ConversionOptions
         {
-            DxbcCompilerPath = AppSettings.ResolvePath(settings.DxbcCompilerPath),
-            SpirvCrossPath = AppSettings.ResolvePath(settings.SpirvCrossPath),
-            GlslangValidatorPath = AppSettings.ResolvePath(settings.GlslangValidatorPath),
-            SpirvValPath = AppSettings.ResolvePath(settings.SpirvValPath),
+            DxbcCompilerPath = ToolLocator.Locate(ToolLocator.DxbcCompiler, settings.DxbcCompilerPath).ResolvedPath,
+            SpirvCrossPath = ToolLocator.Locate(ToolLocator.SpirvCross, settings.SpirvCrossPath).ResolvedPath,
+            GlslangValidatorPath = ToolLocator.Locate(ToolLocator.GlslangValidator, settings.GlslangValidatorPath).ResolvedPath,
+            SpirvValPath = ToolLocator.Locate(ToolLocator.SpirvVal, settings.SpirvValPath).ResolvedPath,
             ValidateSpirv = settings.ValidateSpirv,
             EnableCache = settings.EnableConversionCache,
             CacheDirectory = cacheDir,
