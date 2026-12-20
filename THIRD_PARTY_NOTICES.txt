@@ -96,6 +96,7 @@ SOFTWARE.
 5. SPIRV-Cross (Apache License 2.0)
 Copyright (c) 2015-2024 Arm Limited / Khronos Group Contributors
 (https://github.com/KhronosGroup/SPIRV-Cross)
+Pinned source release tag for cross-platform builds: vulkan-sdk-1.4.363.0 (see tools/tool-sources.json).
 Licensed under the Apache License, Version 2.0.
 Full Apache License 2.0 text is appended below (Appendix A).
 
@@ -103,6 +104,7 @@ Full Apache License 2.0 text is appended below (Appendix A).
 6. glslang (BSD 3-Clause / Apache 2.0 / MIT multi-license)
 Copyright (c) The Khronos Group Inc. and Contributors
 (https://github.com/KhronosGroup/glslang)
+Pinned source release tag for cross-platform builds: vulkan-sdk-1.4.363.0 (see tools/tool-sources.json).
 Full upstream glslang LICENSE.txt text is appended below (Appendix B).
 
 --------------------------------------------------------------------------------
@@ -142,6 +144,7 @@ Copyright (c) .NET Foundation and Contributors
 9. SPIRV-Tools / spirv-val (Apache License 2.0)
 Copyright (c) 2015-2024 The Khronos Group Inc. and Contributors
 (https://github.com/KhronosGroup/SPIRV-Tools)
+Pinned source release tag for cross-platform builds: vulkan-sdk-1.4.363.0 (see tools/tool-sources.json).
 Licensed under the Apache License, Version 2.0.
 
 --------------------------------------------------------------------------------
@@ -176,7 +179,8 @@ Local modifications in ShaderRipper's bundled tools/dxbc_compiler.exe:
 - Added D3dRegisterResourceMapping for --logical mode (set 0=CBV, 1=SRV,
   2=Sampler, 3=UAV, 4=UavCounter, 5=InputTarget; binding=regIndex).
 - Built statically (/MT, KERNEL32.dll only) from third_party/dxbc-spirv via
-  tools/build-native.ps1. Diff stored in patches/dxbc-spirv-logical.patch.
+  tools/dxbc-spirv/CMakeLists.txt and tools/build-native.ps1 (also supports
+  Linux static libstdc++ and macOS clang). Diff stored in patches/dxbc-spirv-logical.patch.
 
 --------------------------------------------------------------------------------
 11. SPIRV-Headers (MIT License)
@@ -184,6 +188,7 @@ Copyright (c) 2014-2024 The Khronos Group Inc.
 (https://github.com/KhronosGroup/SPIRV-Headers)
 Vendored headers (spirv.hpp, GLSL.std.450.h) from Vulkan SDK 1.4.363.1 under
 third_party/dxbc-spirv/submodules/spirv_headers/include/spirv/unified1/.
+Pinned source release tag for cross-platform SPIRV-Tools builds: vulkan-sdk-1.4.363.0 (see tools/tool-sources.json).
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

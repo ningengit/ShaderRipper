@@ -1,0 +1,31 @@
+{
+  "strategy": "build-from-pinned-source",
+  "rationale": "SPIRV-Cross and SPIRV-Tools do not publish standalone prebuilt release assets for all four RIDs (win-x64, linux-x64, osx-arm64, osx-x64). Building all Khronos tools from the single pinned tag vulkan-sdk-1.4.363.0 guarantees uniform versions, verifiable SHA-256 hashes, and clean caching in CI.",
+  "tag": "vulkan-sdk-1.4.363.0",
+  "sources": {
+    "spirv-cross": {
+      "repo": "KhronosGroup/SPIRV-Cross",
+      "url": "https://github.com/KhronosGroup/SPIRV-Cross/archive/refs/tags/vulkan-sdk-1.4.363.0.tar.gz",
+      "sha256": "f708982e88b763ef5b0394ed468fc2c3628f68cdab89f2e7a946cd628c04e721",
+      "license": "Apache-2.0"
+    },
+    "glslang": {
+      "repo": "KhronosGroup/glslang",
+      "url": "https://github.com/KhronosGroup/glslang/archive/refs/tags/vulkan-sdk-1.4.363.0.tar.gz",
+      "sha256": "cda24ec765e6d2845d106b7caa593f34127195a88524cf87821ff0088fb6edec",
+      "license": "BSD-3-Clause / Apache-2.0 / MIT"
+    },
+    "spirv-tools": {
+      "repo": "KhronosGroup/SPIRV-Tools",
+      "url": "https://github.com/KhronosGroup/SPIRV-Tools/archive/refs/tags/vulkan-sdk-1.4.363.0.tar.gz",
+      "sha256": "e6c83a215538fbfd265ccf398d3877985055df1273dbed73912bd05307664688",
+      "license": "Apache-2.0"
+    },
+    "spirv-headers": {
+      "repo": "KhronosGroup/SPIRV-Headers",
+      "url": "https://github.com/KhronosGroup/SPIRV-Headers/archive/refs/tags/vulkan-sdk-1.4.363.0.tar.gz",
+      "sha256": "5b3a0d099f5c7649e29c0938476c462e71d66ad89a0bde42fa1ba3eb476956c9",
+      "license": "MIT"
+    }
+  }
+}
