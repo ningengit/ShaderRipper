@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AssetsTools.NET" Version="3.0.6" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\third_party\DXDecompiler\src\DXDecompiler\DXDecompiler.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\tools\classdata.tpk" Link="tools\classdata.tpk" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\tools\classdata.tpk')" />
+    <None Include="..\tools\spirv-cross.exe" Link="tools\spirv-cross.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\tools\spirv-cross.exe')" />
+    <None Include="..\tools\glslangValidator.exe" Link="tools\glslangValidator.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\tools\glslangValidator.exe')" />
+    <None Include="..\tools\spirv-val.exe" Link="tools\spirv-val.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\tools\spirv-val.exe')" />
+    <None Include="..\tools\dxbc_compiler.exe" Link="tools\dxbc_compiler.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\tools\dxbc_compiler.exe')" />
+  </ItemGroup>
+
+</Project>
