@@ -186,9 +186,7 @@ public static class ToolLocator
         string? rawPath = pathEnvironment ?? Environment.GetEnvironmentVariable("PATH");
         if (!string.IsNullOrWhiteSpace(rawPath))
         {
-            char sep = isWindowsOverride.HasValue
-                ? (isWindowsOverride.Value ? ';' : ':')
-                : Path.PathSeparator;
+            char sep = Path.PathSeparator;
             foreach (string entry in rawPath.Split(sep, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
                 try
