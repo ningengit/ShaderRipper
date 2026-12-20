@@ -45,6 +45,7 @@ public sealed class ShaderExporter : IShaderExporter
         var errors = new List<string>();
         var collisions = new List<string>();
         var usedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var canonicalDirs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         var exportedEntries = new List<string>();
         var skippedEntries = new List<string>();
@@ -113,7 +114,9 @@ public sealed class ShaderExporter : IShaderExporter
 
             try
             {
-                string baseRelativePath = ShaderPathSanitizer.ToSafeRelativeShaderPath(shader.Name);
+                string baseRelativePath = CanonicalizeDirectoryCasing(
+                    ShaderPathSanitizer.ToSafeRelativeShaderPath(shader.Name),
+                    canonicalDirs);
                 string resolvedRelativePath = ResolveUniqueRelativePath(baseRelativePath, usedPaths, out bool collided);
                 if (collided)
                 {
@@ -241,6 +244,35 @@ public sealed class ShaderExporter : IShaderExporter
             return text;
         }
         return $"{ShaderLabWriter.ReconstructionHeaderComment}\n{text}";
+    }
+
+    private static string CanonicalizeDirectoryCasing(
+        string relativePath,
+        Dictionary<string, string> canonicalDirs)
+    {
+        string? dir = Path.GetDirectoryName(relativePath);
+        if (string.IsNullOrEmpty(dir))
+        {
+            return relativePath;
+        }
+
+        string fileName = Path.GetFileName(relativePath);
+        string[] segments = dir.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+        string current = string.Empty;
+
+        for (int i = 0; i < segments.Length; i++)
+        {
+            string seg = segments[i];
+            string key = string.IsNullOrEmpty(current) ? seg : Path.Combine(current, seg);
+            if (!canonicalDirs.TryGetValue(key, out string? canonical))
+            {
+                canonical = key;
+                canonicalDirs[key] = canonical;
+            }
+            current = canonical;
+        }
+
+        return Path.Combine(current, fileName);
     }
 
     private static string ResolveUniqueRelativePath(string baseRelativePath, HashSet<string> usedPaths, out bool collided)

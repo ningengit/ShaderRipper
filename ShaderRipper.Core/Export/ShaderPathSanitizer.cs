@@ -2,6 +2,8 @@ namespace ShaderRipper.Core.Export;
 
 /// <summary>
 /// Converts Unity shader paths (e.g. "Custom/MyShader") into safe relative filesystem paths.
+/// Enforces Windows-invalid-character rules and reserved device names on every OS so an
+/// export produced on Linux or macOS never clashes or fails on Windows.
 /// </summary>
 public static class ShaderPathSanitizer
 {
@@ -12,9 +14,9 @@ public static class ShaderPathSanitizer
         "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
     };
 
-    private static readonly HashSet<char> ExtraInvalidChars = new()
+    private static readonly HashSet<char> WindowsInvalidChars = new()
     {
-        '<', '>', ':', '"', '|', '?', '*'
+        '<', '>', ':', '"', '/', '\\', '|', '?', '*'
     };
 
     /// <summary>
@@ -61,27 +63,26 @@ public static class ShaderPathSanitizer
 
     private static string SanitizeSegment(string segment)
     {
-        char[] invalidChars = Path.GetInvalidFileNameChars();
+        char[] osInvalidChars = Path.GetInvalidFileNameChars();
         var buffer = new char[segment.Length];
 
         for (int i = 0; i < segment.Length; i++)
         {
             char c = segment[i];
-            bool invalid = char.IsControl(c) || ExtraInvalidChars.Contains(c) || Array.IndexOf(invalidChars, c) >= 0;
+            bool invalid = c < 0x20 || char.IsControl(c) || WindowsInvalidChars.Contains(c) || Array.IndexOf(osInvalidChars, c) >= 0;
             buffer[i] = invalid ? '_' : c;
         }
 
-        string result = new string(buffer).Trim().TrimEnd('.');
+        string result = new string(buffer).Trim().TrimEnd('.', ' ');
         if (string.IsNullOrEmpty(result))
         {
             return "_";
         }
 
-        string stem = result.EndsWith(".shader", StringComparison.OrdinalIgnoreCase)
-            ? result[..^".shader".Length]
-            : result;
-
-        if (WindowsReservedNames.Contains(stem))
+        // Windows reserves device names regardless of extensions (e.g. CON, CON.txt, COM1.shader, LPT9.foo.bar).
+        int firstDot = result.IndexOf('.');
+        string deviceStem = firstDot >= 0 ? result[..firstDot] : result;
+        if (WindowsReservedNames.Contains(deviceStem.TrimEnd(' ')))
         {
             result = "_" + result;
         }
