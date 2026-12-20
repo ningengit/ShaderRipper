@@ -39,6 +39,7 @@ internal static class Program
         string? stage4dMode = null;
         string? stage5aMode = null;
         string? stage5bMode = null;
+        string? smokeTestDir = null;
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -86,10 +87,21 @@ internal static class Program
             {
                 stage5bMode = args[++i];
             }
+            else if (args[i] == "--smoke-test")
+            {
+                smokeTestDir = (i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal))
+                    ? args[++i]
+                    : Path.Combine(Directory.GetCurrentDirectory(), "tests", "fixtures");
+            }
             else if (args[i] == "--game-only")
             {
                 // checked below
             }
+        }
+
+        if (!string.IsNullOrWhiteSpace(smokeTestDir))
+        {
+            return await SmokeTestRunner.RunAsync(smokeTestDir);
         }
 
         CliConfig cfg = LoadConfig();
