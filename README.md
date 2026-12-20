@@ -2,6 +2,11 @@
 
 Cross-platform desktop GUI (Avalonia 11) and CLI tool for extracting Unity `Shader` assets from AssetBundles / serialized files and reconstructing editable ShaderLab `.shader` files.
 
+> **Current Status (Alpha):**
+> - **Single-variant export per pass:** Currently emits the default keyword variant per pass only; multi-variant `#pragma multi_compile` keyword dispatch is planned for **Stage 5c**.
+> - **Not yet Unity Editor re-import tested:** Exported HLSL is mechanically verified with standalone `fxc.exe` (and native toolchain smoke tests in CI), not yet validated by re-importing into live Unity Editors (**Stage 5d**).
+> - **Unsigned macOS `.app` & untested Unix desktops:** The macOS `.app` bundle is unsigned/unnotarized (see Gatekeeper `xattr` instructions below), and Linux/macOS GUI rendering, drag-and-drop, and file dialogs have not yet been manually tested on physical hardware. All four CI targets build, pass unit tests, and pass `--smoke-test`.
+
 ## Supported Platforms
 
 | RID | Status | Bundled Native Tools |

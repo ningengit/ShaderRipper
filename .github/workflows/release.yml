@@ -30,14 +30,29 @@ jobs:
 
       - name: Generate SHA256SUMS.txt
         working-directory: dist
-        run: sha256sum *.zip *.tar.gz > SHA256SUMS.txt
+        shell: bash
+        run: |
+          shopt -s nullglob
+          archives=(*.zip *.tar.gz)
+          if [ "${#archives[@]}" -eq 0 ]; then
+            echo "No release archive files (*.zip / *.tar.gz) found in dist/." >&2
+            exit 1
+          fi
+          sha256sum "${archives[@]}" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: Create GitHub Release and upload packages
         working-directory: dist
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" *.zip *.tar.gz SHA256SUMS.txt \
-            --title "ShaderRipper $TAG" \
-            --generate-notes
+          shopt -s nullglob
+          files=(*.zip *.tar.gz SHA256SUMS.txt)
+          args=("$TAG" "${files[@]}" --repo "$GH_REPO" --title "ShaderRipper $TAG" --generate-notes)
+          if [[ "$TAG" == *-* ]]; then
+            args+=(--prerelease)
+          fi
+          gh release create "${args[@]}"
