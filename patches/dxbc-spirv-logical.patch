@@ -1,0 +1,437 @@
+diff --git a/spirv/spirv_builder.h b/spirv/spirv_builder.h
+index 9e7e579..7c467c9 100644
+--- a/spirv/spirv_builder.h
++++ b/spirv/spirv_builder.h
+@@ -58,6 +58,9 @@ public:
+     /** Zero-initialize scratch variables. Useful in case games rely on
+      *  undefined behaviour, but may cause perf issues in some cases. */
+     bool zeroInitializeScratch = false;
++    /** Emit Logical GLSL450 addressing/memory model when the module does not
++     *  use physical storage buffer pointers (for spirv-cross HLSL export). */
++    bool logicalAddressing = false;
+   };
+ 
+   explicit SpirvBuilder(const ir::Builder& builder, ResourceMapping& mapping, const Options& options);
+@@ -77,6 +80,9 @@ public:
+    *  the total binary size will be written to \c size. */
+   void getSpirvBinary(size_t& size, void* data) const;
+ 
++  /** Returns true if the IR module uses physical storage buffer pointers. */
++  bool usesPhysicalPointers() const { return m_usesPhysicalPointers; }
++
+ private:
+ 
+   const ir::Builder& m_builder;
+@@ -162,6 +168,19 @@ private:
+ 
+   uint32_t m_entryPointId = 0u;
+ 
++  bool m_usesPhysicalPointers = false;
++  bool m_useLogicalGlsl450 = false;
++
++  bool scanUsesPhysicalPointers() const;
++
++  spv::Scope mapScope(spv::Scope scope) const;
++
++  uint32_t filterMemoryAccess(uint32_t mask) const;
++
++  uint32_t filterImageOperands(uint32_t mask) const;
++
++  uint32_t filterMemorySemantics(uint32_t mask) const;
++
+   void processDebugNames();
+ 
+   void demoteCbv();
+diff --git a/spirv/spirv_builder.cpp b/spirv/spirv_builder.cpp
+index c3dccc8..51decca 100644
+--- a/spirv/spirv_builder.cpp
++++ b/spirv/spirv_builder.cpp
+@@ -10,6 +10,8 @@ namespace dxbc_spv::spirv {
+ 
+ SpirvBuilder::SpirvBuilder(const ir::Builder& builder, ResourceMapping& mapping, const Options& options)
+ : m_builder(builder), m_mapping(mapping), m_options(options) {
++  m_usesPhysicalPointers = scanUsesPhysicalPointers();
++  m_useLogicalGlsl450 = m_options.logicalAddressing && !m_usesPhysicalPointers;
+   emitMemoryModel();
+ }
+ 
+@@ -200,10 +202,11 @@ void SpirvBuilder::emitHsEntryPoint() {
+     pushOp(m_code, spv::OpControlBarrier,
+       makeConstU32(spv::ScopeWorkgroup),
+       makeConstU32(spv::ScopeWorkgroup),
+-      makeConstU32(spv::MemorySemanticsOutputMemoryMask |
++      makeConstU32(filterMemorySemantics(
++                   spv::MemorySemanticsOutputMemoryMask |
+                    spv::MemorySemanticsAcquireReleaseMask |
+                    spv::MemorySemanticsMakeAvailableMask |
+-                   spv::MemorySemanticsMakeVisibleMask));
++                   spv::MemorySemanticsMakeVisibleMask)));
+   }
+ 
+   /* Call patch constant function on one thread */
+@@ -1495,6 +1498,8 @@ void SpirvBuilder::emitBufferLoad(const ir::Op& op) {
+ 
+       if (!(uavFlags & ir::UavFlag::eReadOnly) && (op.getFlags() & ir::OpFlag::ePrecise))
+         memoryOperands.flags |= spv::MemoryAccessVolatileMask;
++
++      memoryOperands.flags = filterMemoryAccess(memoryOperands.flags);
+     }
+ 
+     /* Emit access chains for loading the requested data. */
+@@ -1602,6 +1607,8 @@ void SpirvBuilder::emitBufferStore(const ir::Op& op) {
+     if (getUavCoherentScope(uavFlags) != spv::ScopeInvocation)
+       memoryOperands.flags |= spv::MemoryAccessNonPrivatePointerMask;
+ 
++    memoryOperands.flags = filterMemoryAccess(memoryOperands.flags);
++
+     /* Pairs of scalarized access chains and values to store */
+     util::small_vector<std::pair<uint32_t, uint32_t>, 4u> storeIds;
+ 
+@@ -1707,7 +1714,7 @@ void SpirvBuilder::emitBufferAtomic(const ir::Op& op) {
+       pushOp(m_decorations, spv::OpDecorate, accessChainId, spv::DecorationNonUniform);
+ 
+     emitAtomic(op, type, id, operandDef, accessChainId,
+-      spv::ScopeQueueFamily, spv::MemorySemanticsMaskNone);
++      mapScope(spv::ScopeQueueFamily), spv::MemorySemanticsMaskNone);
+   } else {
+     /* OpImageTexelPointer is annoying and takes a pointer to an image descriptor,
+      * rather than an actually loaded image descriptor, so we have to re-evaluate
+@@ -1726,7 +1733,7 @@ void SpirvBuilder::emitBufferAtomic(const ir::Op& op) {
+       pushOp(m_decorations, spv::OpDecorate, ptrId, spv::DecorationNonUniform);
+ 
+     emitAtomic(op, type, id, operandDef, ptrId,
+-      spv::ScopeQueueFamily, spv::MemorySemanticsMaskNone);
++      mapScope(spv::ScopeQueueFamily), spv::MemorySemanticsMaskNone);
+   }
+ }
+ 
+@@ -1834,7 +1841,7 @@ void SpirvBuilder::emitCounterAtomic(const ir::Op& op) {
+   auto atomicId = atomicOp == ir::AtomicOp::eDec ? allocId() : id;
+ 
+   emitAtomic(op, dclOp.getType(), atomicId, ir::SsaDef(), accessChainId,
+-    spv::ScopeQueueFamily, spv::MemorySemanticsMaskNone);
++    mapScope(spv::ScopeQueueFamily), spv::MemorySemanticsMaskNone);
+ 
+   /* For counter decrement, we need to return the new value */
+   if (atomicOp == ir::AtomicOp::eDec)
+@@ -2020,7 +2027,7 @@ void SpirvBuilder::emitImageAtomic(const ir::Op& op) {
+     pushOp(m_decorations, spv::OpDecorate, ptrId, spv::DecorationNonUniform);
+ 
+   emitAtomic(op, type, getIdForDef(op.getDef()), operandDef, ptrId,
+-    spv::ScopeQueueFamily, spv::MemorySemanticsMaskNone);
++    mapScope(spv::ScopeQueueFamily), spv::MemorySemanticsMaskNone);
+ }
+ 
+ 
+@@ -2532,7 +2539,7 @@ void SpirvBuilder::emitAtomic(const ir::Op& op, const ir::Type& type, uint32_t i
+                   spv::MemorySemanticsMakeAvailableMask;
+     }
+ 
+-    semantics = spv::MemorySemanticsMask(memoryTypes | semantics);
++    semantics = spv::MemorySemanticsMask(filterMemorySemantics(memoryTypes | semantics));
+   }
+ 
+   /* Decompose composite arg */
+@@ -2558,16 +2565,16 @@ void SpirvBuilder::emitAtomic(const ir::Op& op, const ir::Type& type, uint32_t i
+   }
+ 
+   m_code.push_back(ptrId);
+-  m_code.push_back(makeConstU32(scope));
++  m_code.push_back(makeConstU32(mapScope(scope)));
+   m_code.push_back(makeConstU32(semantics));
+ 
+   if (atomicOp == ir::AtomicOp::eCompareExchange) {
+     auto semantics = spv::MemorySemanticsMaskNone;
+ 
+     if (scope != spv::ScopeInvocation && memoryTypes) {
+-      semantics = memoryTypes |
++      semantics = spv::MemorySemanticsMask(filterMemorySemantics(memoryTypes |
+         spv::MemorySemanticsAcquireMask |
+-        spv::MemorySemanticsMakeVisibleMask;
++        spv::MemorySemanticsMakeVisibleMask));
+     }
+ 
+     m_code.push_back(makeConstU32(semantics));
+@@ -2780,7 +2787,7 @@ void SpirvBuilder::emitRovLockBegin(const ir::Op& op) {
+   auto memoryTypes = ir::MemoryTypeFlags(op.getOperand(0u));
+   dxbc_spv_assert(memoryTypes);
+ 
+-  pushOp(m_code, spv::OpMemoryBarrier, makeConstU32(spv::ScopeQueueFamily),
++  pushOp(m_code, spv::OpMemoryBarrier, makeConstU32(mapScope(spv::ScopeQueueFamily)),
+     makeConstU32(translateMemoryTypes(memoryTypes, spv::MemorySemanticsAcquireMask)));
+ }
+ 
+@@ -2792,7 +2799,7 @@ void SpirvBuilder::emitRovLockEnd(const ir::Op& op) {
+   auto memoryTypes = ir::MemoryTypeFlags(op.getOperand(0u));
+   dxbc_spv_assert(memoryTypes);
+ 
+-  pushOp(m_code, spv::OpMemoryBarrier, makeConstU32(spv::ScopeQueueFamily),
++  pushOp(m_code, spv::OpMemoryBarrier, makeConstU32(mapScope(spv::ScopeQueueFamily)),
+     makeConstU32(translateMemoryTypes(memoryTypes, spv::MemorySemanticsReleaseMask)));
+ 
+   /* End locked scope */
+@@ -2825,14 +2832,80 @@ void SpirvBuilder::emitDrain(const ir::Op& op) {
+ }
+ 
+ 
++bool SpirvBuilder::scanUsesPhysicalPointers() const {
++  for (const auto& op : m_builder) {
++    switch (op.getOpCode()) {
++      case ir::OpCode::ePointer:
++      case ir::OpCode::eMemoryLoad:
++      case ir::OpCode::eMemoryStore:
++      case ir::OpCode::eMemoryAtomic:
++        return true;
++      default:
++        break;
++    }
++  }
++
++  return false;
++}
++
++
++spv::Scope SpirvBuilder::mapScope(spv::Scope scope) const {
++  if (m_useLogicalGlsl450 && scope == spv::ScopeQueueFamily)
++    return spv::ScopeDevice;
++
++  return scope;
++}
++
++
++uint32_t SpirvBuilder::filterMemoryAccess(uint32_t mask) const {
++  if (m_useLogicalGlsl450) {
++    mask &= ~(spv::MemoryAccessNonPrivatePointerMask |
++              spv::MemoryAccessMakePointerAvailableMask |
++              spv::MemoryAccessMakePointerVisibleMask);
++  }
++
++  return mask;
++}
++
++
++uint32_t SpirvBuilder::filterImageOperands(uint32_t mask) const {
++  if (m_useLogicalGlsl450) {
++    mask &= ~(spv::ImageOperandsNonPrivateTexelMask |
++              spv::ImageOperandsVolatileTexelMask |
++              spv::ImageOperandsMakeTexelAvailableMask |
++              spv::ImageOperandsMakeTexelVisibleMask);
++  }
++
++  return mask;
++}
++
++
++uint32_t SpirvBuilder::filterMemorySemantics(uint32_t mask) const {
++  if (m_useLogicalGlsl450) {
++    mask &= ~(spv::MemorySemanticsMakeAvailableMask |
++              spv::MemorySemanticsMakeVisibleMask |
++              spv::MemorySemanticsOutputMemoryMask);
++  }
++
++  return mask;
++}
++
++
+ void SpirvBuilder::emitMemoryModel() {
+   enableCapability(spv::CapabilityShader);
+-  enableCapability(spv::CapabilityPhysicalStorageBufferAddresses);
+-  enableCapability(spv::CapabilityVulkanMemoryModel);
+ 
+-  pushOp(m_memoryModel, spv::OpMemoryModel,
+-    spv::AddressingModelPhysicalStorageBuffer64,
+-    spv::MemoryModelVulkan);
++  if (m_useLogicalGlsl450) {
++    pushOp(m_memoryModel, spv::OpMemoryModel,
++      spv::AddressingModelLogical,
++      spv::MemoryModelGLSL450);
++  } else {
++    enableCapability(spv::CapabilityPhysicalStorageBufferAddresses);
++    enableCapability(spv::CapabilityVulkanMemoryModel);
++
++    pushOp(m_memoryModel, spv::OpMemoryModel,
++      spv::AddressingModelPhysicalStorageBuffer64,
++      spv::MemoryModelVulkan);
++  }
+ }
+ 
+ 
+@@ -3545,7 +3618,7 @@ void SpirvBuilder::emitLoadVariable(const ir::Op& op) {
+   SpirvMemoryOperands memoryOperands = { };
+ 
+   if (op.getOpCode() == ir::OpCode::eLdsLoad)
+-    memoryOperands.flags |= spv::MemoryAccessNonPrivatePointerMask;
++    memoryOperands.flags = filterMemoryAccess(memoryOperands.flags | spv::MemoryAccessNonPrivatePointerMask);
+ 
+   m_code.push_back(makeOpcodeToken(spv::OpLoad, 4u + memoryOperands.computeDwordCount()));
+   m_code.push_back(typeId);
+@@ -3589,7 +3662,7 @@ void SpirvBuilder::emitStoreVariable(const ir::Op& op) {
+   SpirvMemoryOperands memoryOperands = { };
+ 
+   if (op.getOpCode() == ir::OpCode::eLdsStore)
+-    memoryOperands.flags |= spv::MemoryAccessNonPrivatePointerMask;
++    memoryOperands.flags = filterMemoryAccess(memoryOperands.flags | spv::MemoryAccessNonPrivatePointerMask);
+ 
+   m_code.push_back(makeOpcodeToken(spv::OpStore, 3u + memoryOperands.computeDwordCount()));
+   m_code.push_back(accessChainId);
+@@ -4669,7 +4742,7 @@ spv::Scope SpirvBuilder::getUavCoherentScope(ir::UavFlags flags) {
+     return spv::ScopeInvocation;
+ 
+   if (flags & ir::UavFlag::eCoherent)
+-    return spv::ScopeQueueFamily;
++    return mapScope(spv::ScopeQueueFamily);
+ 
+   if (m_stage == ir::ShaderStage::eCompute)
+     return spv::ScopeWorkgroup;
+@@ -4740,7 +4813,7 @@ spv::Scope SpirvBuilder::translateScope(ir::Scope scope) {
+       return spv::ScopeWorkgroup;
+ 
+     case ir::Scope::eGlobal:
+-      return spv::ScopeQueueFamily;
++      return mapScope(spv::ScopeQueueFamily);
+   }
+ 
+   dxbc_spv_unreachable();
+@@ -4769,7 +4842,7 @@ uint32_t SpirvBuilder::translateMemoryTypes(ir::MemoryTypeFlags memoryFlags, spv
+       result |= spv::MemorySemanticsMakeAvailableMask;
+   }
+ 
+-  return result;
++  return filterMemorySemantics(result);
+ }
+ 
+ 
+@@ -5048,6 +5121,8 @@ void SpirvBuilder::setUavImageReadOperands(SpirvImageOperands& operands, const i
+    * we need to mark the load as volatile. */
+   if (!(uavFlags & ir::UavFlag::eReadOnly) && (loadOp.getFlags() & ir::OpFlag::ePrecise))
+     operands.flags |= spv::ImageOperandsVolatileTexelMask;
++
++  operands.flags = filterImageOperands(operands.flags);
+ }
+ 
+ 
+@@ -5058,6 +5133,8 @@ void SpirvBuilder::setUavImageWriteOperands(SpirvImageOperands& operands, const
+ 
+   if (getUavCoherentScope(uavFlags) != spv::ScopeInvocation)
+     operands.flags |= spv::ImageOperandsNonPrivateTexelMask;
++
++  operands.flags = filterImageOperands(operands.flags);
+ }
+ 
+ 
+diff --git a/tools/dxbc_compiler.cpp b/tools/dxbc_compiler.cpp
+index fcaaeea..db622fb 100644
+--- a/tools/dxbc_compiler.cpp
++++ b/tools/dxbc_compiler.cpp
+@@ -52,6 +52,7 @@ struct Options {
+   bool uavBarriers = false;
+   bool debugLog = false;
+   bool compactIds = false;
++  bool logicalAddressing = false;
+ };
+ 
+ 
+@@ -178,6 +179,42 @@ bool writeIrBinary(const ir::Builder& builder, const Options& options, Timers& t
+   return bool(file);
+ }
+ 
++#ifdef DXBC_SPV_ENABLE_SPIRV
++class D3dRegisterResourceMapping : public spirv::ResourceMapping {
++
++public:
++
++  spirv::DescriptorBinding mapDescriptor(
++        ir::ScalarType          type,
++        uint32_t                regSpace,
++        uint32_t                regIndex) override {
++    (void)regSpace;
++    spirv::DescriptorBinding binding = { };
++    switch (type) {
++      case ir::ScalarType::eCbv:         binding.set = 0u; break;
++      case ir::ScalarType::eSrv:         binding.set = 1u; break;
++      case ir::ScalarType::eSampler:     binding.set = 2u; break;
++      case ir::ScalarType::eUav:         binding.set = 3u; break;
++      case ir::ScalarType::eUavCounter:  binding.set = 4u; break;
++      case ir::ScalarType::eInputTarget: binding.set = 5u; break;
++      default:                           binding.set = 6u; break;
++    }
++    binding.binding = regIndex;
++    return binding;
++  }
++
++  uint32_t mapPushData(
++        ir::ShaderStageMask     stages) override {
++    return m_fallback.mapPushData(stages);
++  }
++
++private:
++
++  spirv::BasicResourceMapping m_fallback;
++
++};
++#endif
++
+ bool writeSpirvBinary(ir::Builder builder, const Options& options, Timers& timers) {
+ #ifdef DXBC_SPV_ENABLE_SPIRV
+   timers.tLowerSpirvBegin = std::chrono::high_resolution_clock::now();
+@@ -198,11 +235,16 @@ bool writeSpirvBinary(ir::Builder builder, const Options& options, Timers& timer
+     pass.lowerLegacyBuiltInToCbv(ir::BuiltIn::eLegacyTextureStage, 0u, cbv++);
+   }
+ 
+-  spirv::BasicResourceMapping mapping = { };
++  spirv::BasicResourceMapping basicMapping = { };
++  D3dRegisterResourceMapping d3dMapping;
++  spirv::ResourceMapping& mapping = options.logicalAddressing
++    ? static_cast<spirv::ResourceMapping&>(d3dMapping)
++    : static_cast<spirv::ResourceMapping&>(basicMapping);
+ 
+   spirv::SpirvBuilder::Options spirvOptions = { };
+   spirvOptions.includeDebugNames = !options.noDebug;
+   spirvOptions.floatControls2 = false;
++  spirvOptions.logicalAddressing = options.logicalAddressing;
+ 
+   spirvOptions.supportedRoundModesF16 =
+   spirvOptions.supportedRoundModesF32 =
+@@ -214,6 +256,11 @@ bool writeSpirvBinary(ir::Builder builder, const Options& options, Timers& timer
+ 
+   /* Generate actual SPIR-V binary */
+   spirv::SpirvBuilder spirvBuilder(builder, mapping, spirvOptions);
++  if (options.logicalAddressing && spirvBuilder.usesPhysicalPointers()) {
++    std::cerr << "Error: UNSUPPORTED_PHYSICAL_POINTERS: module uses physical storage buffer pointers." << std::endl;
++    return false;
++  }
++
+   spirvBuilder.buildSpirvBinary();
+ 
+   size_t size = 0u;
+@@ -333,8 +380,10 @@ bool compileShader(util::ByteReader reader, const Options& options) {
+   if (!options.irBinTarget.empty())
+     writeIrBinary(builder, options, timers);
+ 
+-  if (!options.spvTarget.empty())
+-    writeSpirvBinary(builder, options, timers);
++  if (!options.spvTarget.empty()) {
++    if (!writeSpirvBinary(builder, options, timers))
++      return false;
++  }
+ 
+   if (options.benchmark)
+     printTimers(timers);
+@@ -357,6 +406,8 @@ void printHelp(const char* appName) {
+             << "    --gs-passthrough    Create a pass-through geometry shader instead of compiling code." << std::endl
+             << "    --no-debug          Do not emit any debug info in the shader binary." << std::endl
+             << "    --no-colors         Do not use colored output for disassembly." << std::endl
++            << "    --logical           Emit Logical GLSL450 SPIR-V with D3D register bindings" << std::endl
++            << "                        when physical pointers are not used." << std::endl
+             << "    --benchmark         Time shader compilation." << std::endl;
+ }
+ 
+@@ -396,6 +447,8 @@ int main(int argc, char** argv) {
+       options.compactIds = true;
+     } else if (arg == "--debug") {
+       options.debugLog = true;
++    } else if (arg == "--logical") {
++      options.logicalAddressing = true;
+     } else {
+       if (arg.size() >= 2u && arg[0] == '-' && arg[1] == '-') {
+         std::cerr << "Invalid option: " << arg << std::endl;

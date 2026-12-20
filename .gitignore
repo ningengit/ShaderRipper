@@ -1,0 +1,31 @@
+# Build artifacts
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+*.cache
+**/logs/
+*.log
+
+# Local machine config and non-redistributable data
+testdata.json
+tools/classdata.tpk
+local_reports/
+exports/
+cache/
+
+# Native tool build intermediates
+third_party/dxbc-spirv/build-native/
+
+# Safety net: never commit installers or reference archives
+*.zip
+*.7z
+*.rar
+*.msi
+*.iso
+*.dmg
+
+# Keep native tools and verification hashes tracked
+!tools/*.exe
+!tools/*.sha256

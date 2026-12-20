@@ -1,0 +1,11 @@
+{
+  "sampleBuildsPath": "",
+  "unityEditorsPath": "",
+  "sourceProjectsPath": "",
+  "bundles": "",
+  "gamePaths": [],
+  "classDataTpkPath": "tools/classdata.tpk",
+  "spirvValPath": "tools/spirv-val.exe",
+  "dxbcCompilerPath": "tools/dxbc_compiler.exe",
+  "fxcPath": ""
+}
