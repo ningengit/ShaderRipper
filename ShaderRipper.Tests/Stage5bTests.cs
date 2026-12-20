@@ -238,15 +238,13 @@ public sealed class Stage5bTests
         Assert.Contains("float4 cb0_m0 : packoffset(c0);", res.Hlsl);
     }
 
-    [Fact]
+    [SkippableFact]
     public async Task DxbcNameRestorer_FxcRdefMatchesExpectedLayout_WhenFxcAvailable()
     {
+        Skip.If(!OperatingSystem.IsWindows(), "fxc.exe verification is Windows-only.");
         var cfg = TestDataConfig.Load();
         string? fxcPath = cfg?.FxcPath;
-        if (string.IsNullOrWhiteSpace(fxcPath) || !File.Exists(fxcPath))
-        {
-            return;
-        }
+        Skip.If(string.IsNullOrWhiteSpace(fxcPath) || !File.Exists(fxcPath), "fxc.exe not found on this machine.");
 
         const string hlsl = """
             cbuffer _10_12 : register(b0)

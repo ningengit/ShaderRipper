@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
-    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationManifest Condition="$(RuntimeIdentifier.StartsWith('win-')) Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows')))">app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
@@ -27,11 +27,18 @@
     <EmbeddedResource Include="Assets\Hlsl.xshd" />
   </ItemGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="$(RuntimeIdentifier.StartsWith('win-')) Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows')))">
     <None Include="..\tools\spirv-cross.exe" Link="tools\spirv-cross.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\tools\spirv-cross.exe')" />
     <None Include="..\tools\glslangValidator.exe" Link="tools\glslangValidator.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\tools\glslangValidator.exe')" />
     <None Include="..\tools\spirv-val.exe" Link="tools\spirv-val.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\tools\spirv-val.exe')" />
     <None Include="..\tools\dxbc_compiler.exe" Link="tools\dxbc_compiler.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\tools\dxbc_compiler.exe')" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(RuntimeIdentifier)' != '' And Exists('..\tools\$(RuntimeIdentifier)')">
+    <None Include="..\tools\$(RuntimeIdentifier)\*" Link="tools\$(RuntimeIdentifier)\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="..\THIRD_PARTY_NOTICES.txt" Link="THIRD_PARTY_NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

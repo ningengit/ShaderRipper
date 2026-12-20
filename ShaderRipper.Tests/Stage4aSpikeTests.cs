@@ -139,6 +139,7 @@ public sealed class Stage4aSpikeTests
         string spirvCross = AppSettings.ResolvePath(AppSettings.DefaultSpirvCrossPath);
         string glslang = AppSettings.ResolvePath(AppSettings.DefaultGlslangValidatorPath);
         string spirvVal = AppSettings.ResolvePath(cfg.SpirvValPath);
+        Skip.If(!OperatingSystem.IsWindows(), "fxc.exe verification is Windows-only.");
         string fxc = AppSettings.ResolveFxcPath(cfg.FxcPath);
 
         Skip.If(string.IsNullOrEmpty(fxc) || !File.Exists(fxc), "fxc.exe not found on this machine.");

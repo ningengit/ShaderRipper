@@ -17,6 +17,15 @@ internal static class Program
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
 
+        try
+        {
+            Console.OutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        }
+        catch
+        {
+            // Ignore when stdout is redirected or the platform console does not support encoding changes.
+        }
+
         string? rootArg = null;
         string? outArg = null;
         string? tpkArg = null;

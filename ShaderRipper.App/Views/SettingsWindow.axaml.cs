@@ -16,7 +16,7 @@ public partial class SettingsWindow : Window
 
     private async void OnBrowseDxbcCompilerClick(object? sender, RoutedEventArgs e)
     {
-        string? file = await PickExecutableAsync("Select dxbc_compiler.exe");
+        string? file = await PickExecutableAsync("Select dxbc_compiler");
         if (!string.IsNullOrWhiteSpace(file) && ViewModel is not null)
         {
             ViewModel.DxbcCompilerPath = file;
@@ -25,7 +25,7 @@ public partial class SettingsWindow : Window
 
     private async void OnBrowseSpirvCrossClick(object? sender, RoutedEventArgs e)
     {
-        string? file = await PickExecutableAsync("Select spirv-cross.exe");
+        string? file = await PickExecutableAsync("Select spirv-cross");
         if (!string.IsNullOrWhiteSpace(file) && ViewModel is not null)
         {
             ViewModel.SpirvCrossPath = file;
@@ -34,7 +34,7 @@ public partial class SettingsWindow : Window
 
     private async void OnBrowseGlslangClick(object? sender, RoutedEventArgs e)
     {
-        string? file = await PickExecutableAsync("Select glslangValidator.exe");
+        string? file = await PickExecutableAsync("Select glslangValidator");
         if (!string.IsNullOrWhiteSpace(file) && ViewModel is not null)
         {
             ViewModel.GlslangValidatorPath = file;
@@ -43,7 +43,7 @@ public partial class SettingsWindow : Window
 
     private async void OnBrowseSpirvValClick(object? sender, RoutedEventArgs e)
     {
-        string? file = await PickExecutableAsync("Select spirv-val.exe");
+        string? file = await PickExecutableAsync("Select spirv-val");
         if (!string.IsNullOrWhiteSpace(file) && ViewModel is not null)
         {
             ViewModel.SpirvValPath = file;
@@ -80,7 +80,7 @@ public partial class SettingsWindow : Window
     }
 
     private Task<string?> PickExecutableAsync(string title) =>
-        PickFileAsync(title, "Executable", ["*.exe", "*"]);
+        PickFileAsync(title, "Executable", OperatingSystem.IsWindows() ? ["*.exe", "*"] : ["*"]);
 
     private async Task<string?> PickFileAsync(string title, string filterName, string[] patterns)
     {

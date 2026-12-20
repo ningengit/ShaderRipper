@@ -37,11 +37,7 @@ public sealed record ConversionOptions
     public int EffectiveMaxParallelism =>
         MaxParallelism > 0 ? MaxParallelism : Math.Max(1, Environment.ProcessorCount - 1);
 
-    public static string GetDefaultCacheDirectory()
-    {
-        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        return Path.Combine(localAppData, "ShaderRipper", "cache");
-    }
+    public static string GetDefaultCacheDirectory() => AppSettings.GetDefaultCacheDirectory();
 
     public string ComputeOptionsHash()
     {

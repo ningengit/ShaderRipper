@@ -35,22 +35,56 @@ public sealed class AppSettings
     public string? LastExportDirectory { get; set; }
 
     /// <summary>
-    /// Returns the OS-appropriate default conversion cache directory inside %LOCALAPPDATA%\ShaderRipper\cache.
+    /// Returns the OS-appropriate local data root directory:
+    /// Windows: %LOCALAPPDATA%\ShaderRipper
+    /// Linux:   $XDG_DATA_HOME/ShaderRipper (defaults to ~/.local/share/ShaderRipper)
+    /// macOS:   ~/Library/Application Support/ShaderRipper
+    /// Falls back to a temp subdirectory if the OS reports an empty LocalApplicationData path.
     /// </summary>
-    public static string GetDefaultCacheDirectory()
+    public static string GetLocalDataRoot()
     {
         string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        return Path.Combine(localAppData, "ShaderRipper", "cache");
+        if (string.IsNullOrWhiteSpace(localAppData))
+        {
+            return Path.Combine(Path.GetTempPath(), "ShaderRipper");
+        }
+        return Path.Combine(localAppData, "ShaderRipper");
     }
 
     /// <summary>
-    /// Returns the OS-appropriate settings file path inside %APPDATA%\ShaderRipper.
+    /// Returns the OS-appropriate roaming/config root directory:
+    /// Windows: %APPDATA%\ShaderRipper
+    /// Linux:   $XDG_CONFIG_HOME/ShaderRipper (defaults to ~/.config/ShaderRipper)
+    /// macOS:   ~/Library/Application Support/ShaderRipper
+    /// Falls back to <see cref="GetLocalDataRoot"/> if empty.
     /// </summary>
-    public static string GetSettingsFilePath()
+    public static string GetConfigRoot()
     {
         string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        return Path.Combine(appData, "ShaderRipper", "settings.json");
+        if (string.IsNullOrWhiteSpace(appData))
+        {
+            return GetLocalDataRoot();
+        }
+        return Path.Combine(appData, "ShaderRipper");
     }
+
+    /// <summary>
+    /// Returns the OS-appropriate default conversion cache directory.
+    /// </summary>
+    public static string GetDefaultCacheDirectory() =>
+        Path.Combine(GetLocalDataRoot(), "cache");
+
+    /// <summary>
+    /// Returns the OS-appropriate default log directory.
+    /// </summary>
+    public static string GetDefaultLogDirectory() =>
+        Path.Combine(GetLocalDataRoot(), "logs");
+
+    /// <summary>
+    /// Returns the OS-appropriate settings file path.
+    /// </summary>
+    public static string GetSettingsFilePath() =>
+        Path.Combine(GetConfigRoot(), "settings.json");
 
     /// <summary>
     /// Resolves a configured tool path against <see cref="AppContext.BaseDirectory"/> when relative.
@@ -90,6 +124,11 @@ public sealed class AppSettings
             {
                 return resolved;
             }
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            return string.Empty;
         }
 
         string programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);

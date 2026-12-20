@@ -1,3 +1,5 @@
+using ShaderRipper.Core.Configuration;
+
 namespace ShaderRipper.Core.Logging;
 
 public enum LogLevel
@@ -32,7 +34,7 @@ public sealed class ShaderRipperLogger
 
     public ShaderRipperLogger(string? logFilePath = null)
     {
-        LogFilePath = logFilePath ?? Path.Combine(AppContext.BaseDirectory, "logs", "shaderripper.log");
+        LogFilePath = logFilePath ?? Path.Combine(AppSettings.GetDefaultLogDirectory(), "shaderripper.log");
     }
 
     public IReadOnlyList<LogEntry> GetEntries()

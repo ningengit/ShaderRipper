@@ -17,7 +17,7 @@
         <TextBlock Text="External Tool Paths" FontSize="16" FontWeight="SemiBold" Foreground="#F3F4F6" />
 
         <StackPanel Spacing="4">
-          <TextBlock Text="dxbc_compiler.exe (primary DXBC converter)" Foreground="#D1D5DB" FontWeight="Medium" />
+          <TextBlock Text="dxbc_compiler (primary DXBC converter)" Foreground="#D1D5DB" FontWeight="Medium" />
           <Grid ColumnDefinitions="*,Auto">
             <TextBox Grid.Column="0" Text="{Binding DxbcCompilerPath, Mode=TwoWay}" Background="#1E232D" Foreground="#E5E7EB" />
             <Button Grid.Column="1" Classes="toolbar" Content="Browse..." Margin="8,0,0,0" Click="OnBrowseDxbcCompilerClick" />
@@ -26,7 +26,7 @@
         </StackPanel>
 
         <StackPanel Spacing="4">
-          <TextBlock Text="spirv-cross.exe" Foreground="#D1D5DB" FontWeight="Medium" />
+          <TextBlock Text="spirv-cross" Foreground="#D1D5DB" FontWeight="Medium" />
           <Grid ColumnDefinitions="*,Auto">
             <TextBox Grid.Column="0" Text="{Binding SpirvCrossPath, Mode=TwoWay}" Background="#1E232D" Foreground="#E5E7EB" />
             <Button Grid.Column="1" Classes="toolbar" Content="Browse..." Margin="8,0,0,0" Click="OnBrowseSpirvCrossClick" />
@@ -35,7 +35,7 @@
         </StackPanel>
 
         <StackPanel Spacing="4">
-          <TextBlock Text="glslangValidator.exe" Foreground="#D1D5DB" FontWeight="Medium" />
+          <TextBlock Text="glslangValidator" Foreground="#D1D5DB" FontWeight="Medium" />
           <Grid ColumnDefinitions="*,Auto">
             <TextBox Grid.Column="0" Text="{Binding GlslangValidatorPath, Mode=TwoWay}" Background="#1E232D" Foreground="#E5E7EB" />
             <Button Grid.Column="1" Classes="toolbar" Content="Browse..." Margin="8,0,0,0" Click="OnBrowseGlslangClick" />
@@ -44,7 +44,7 @@
         </StackPanel>
 
         <StackPanel Spacing="4">
-          <TextBlock Text="spirv-val.exe (optional SPIR-V validator)" Foreground="#D1D5DB" FontWeight="Medium" />
+          <TextBlock Text="spirv-val (optional SPIR-V validator)" Foreground="#D1D5DB" FontWeight="Medium" />
           <Grid ColumnDefinitions="*,Auto">
             <TextBox Grid.Column="0" Text="{Binding SpirvValPath, Mode=TwoWay}" Background="#1E232D" Foreground="#E5E7EB" />
             <Button Grid.Column="1" Classes="toolbar" Content="Browse..." Margin="8,0,0,0" Click="OnBrowseSpirvValClick" />
