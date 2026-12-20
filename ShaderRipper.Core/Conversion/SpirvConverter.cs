@@ -13,7 +13,7 @@ namespace ShaderRipper.Core.Conversion;
 public sealed class SpirvConverter : IBackendConverter
 {
     public const string Id = "smolv-spirv";
-    public const string Version = "1.0.0";
+    public const string Version = "1.1.1";
 
     public string ConverterId => Id;
     public string ConverterVersion => Version;
@@ -240,6 +240,21 @@ public sealed class SpirvConverter : IBackendConverter
             }
 
             string hlsl = cross.StdOut;
+            HlslNonDxbcSemanticRestorer.NonDxbcRestoreResult semRes = HlslNonDxbcSemanticRestorer.RestoreSemantics(hlsl, variant.Stage);
+            hlsl = semRes.Hlsl;
+            if (semRes.UnresolvedCount > 0)
+            {
+                warnings.Add($"{semRes.UnresolvedCount} input/output semantic(s) unresolved (kept generic TEXCOORD).");
+            }
+
+            var (readableHlsl, readabilityNote) = HlslReadabilityTransforms.Apply(
+                hlsl, context.Options.ReadabilityMode, context.Options.MaxExpressionDepth);
+            hlsl = readableHlsl;
+            if (readabilityNote is not null)
+            {
+                warnings.Add(readabilityNote);
+            }
+
             string? multiViewReason = IsSm6MultiViewError(hlsl)
                 ? "SM 6.1+ MultiView (ViewIndex / SV_ViewID) is unsupported in SM 5.0."
                 : null;
@@ -261,7 +276,8 @@ public sealed class SpirvConverter : IBackendConverter
                 Keywords: variant.Keywords,
                 UnsupportedReason: multiViewReason,
                 ConverterId: ConverterId,
-                EntryPoint: entryPoint);
+                EntryPoint: entryPoint,
+                UnresolvedSemanticsCount: semRes.UnresolvedCount);
         }
         finally
         {

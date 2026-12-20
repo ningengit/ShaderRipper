@@ -25,6 +25,12 @@
           <Border Width="1" Background="#303746" Margin="4,2" />
           <Button Classes="accent" Content="Export Selected..." Click="OnExportSelectedClick" IsEnabled="{Binding HasLoadedShaders}" />
           <Button Classes="toolbar" Content="Export All..." Click="OnExportAllClick" IsEnabled="{Binding HasLoadedShaders}" />
+          <TextBlock Text="Readability:" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" Margin="6,0,0,0" />
+          <ComboBox ItemsSource="{Binding ReadabilityModes}"
+                    SelectedItem="{Binding SelectedReadabilityMode, Mode=TwoWay}"
+                    Width="128"
+                    VerticalAlignment="Center"
+                    ToolTip.Tip="Per-export readability mode (Off / Conservative / Readable)" />
         </StackPanel>
 
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">

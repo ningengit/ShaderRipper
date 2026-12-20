@@ -29,6 +29,8 @@ public sealed class AppSettings
     public List<string> BackendPriorityOrder { get; set; } = ["Dxbc", "Spirv", "Glsl", "Gles", "Metal"];
     public string FxcPath { get; set; } = string.Empty;
     public string ClassDataTpkPath { get; set; } = DefaultClassDataTpkPath;
+    public string ReadabilityMode { get; set; } = nameof(Conversion.ReadabilityMode.Conservative);
+    public int MaxExpressionDepth { get; set; } = Conversion.HlslReadabilityTransforms.DefaultMaxExpressionDepth;
     public bool EnableMacroRefolding { get; set; }
     public string? LastExportDirectory { get; set; }
 

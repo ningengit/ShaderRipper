@@ -52,7 +52,20 @@ public sealed partial class SettingsViewModel : ObservableObject
     private int _maxParallelism;
 
     [ObservableProperty]
+    private ReadabilityMode _readabilityMode;
+
+    [ObservableProperty]
+    private int _maxExpressionDepth;
+
+    [ObservableProperty]
     private bool _enableMacroRefolding;
+
+    public IReadOnlyList<ReadabilityMode> ReadabilityModes { get; } =
+    [
+        ReadabilityMode.Off,
+        ReadabilityMode.Conservative,
+        ReadabilityMode.Readable
+    ];
 
     public ObservableCollection<string> BackendPriority { get; } = new();
 
@@ -100,6 +113,12 @@ public sealed partial class SettingsViewModel : ObservableObject
             ? AppSettings.GetDefaultCacheDirectory()
             : settings.CacheDirectory;
         _maxParallelism = settings.MaxParallelism;
+        _readabilityMode = Enum.TryParse(settings.ReadabilityMode, ignoreCase: true, out ReadabilityMode rm)
+            ? rm
+            : ReadabilityMode.Conservative;
+        _maxExpressionDepth = settings.MaxExpressionDepth > 0
+            ? settings.MaxExpressionDepth
+            : HlslReadabilityTransforms.DefaultMaxExpressionDepth;
         _enableMacroRefolding = settings.EnableMacroRefolding;
 
         foreach (Core.Models.GraphicsBackend b in ConversionOptions.ParseBackendPriorityOrder(settings.BackendPriorityOrder))
@@ -155,6 +174,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         EnableConversionCache = true;
         CacheDirectory = AppSettings.GetDefaultCacheDirectory();
         MaxParallelism = 0;
+        ReadabilityMode = ReadabilityMode.Conservative;
+        MaxExpressionDepth = HlslReadabilityTransforms.DefaultMaxExpressionDepth;
         EnableMacroRefolding = false;
 
         BackendPriority.Clear();
@@ -192,6 +213,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         _settings.EnableConversionCache = EnableConversionCache;
         _settings.CacheDirectory = CacheDirectory.Trim();
         _settings.MaxParallelism = Math.Max(0, MaxParallelism);
+        _settings.ReadabilityMode = ReadabilityMode.ToString();
+        _settings.MaxExpressionDepth = Math.Max(1, MaxExpressionDepth);
         _settings.BackendPriorityOrder = BackendPriority.ToList();
         _settings.EnableMacroRefolding = EnableMacroRefolding;
         _settings.Save();

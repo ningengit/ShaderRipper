@@ -94,6 +94,7 @@ public sealed class CultureInvariantTests
 
             SpikePathResult res = DxbcSpikeConverter.Convert(variant);
 
+            Assert.True(res.RawDisassembly.Length > 0, $"Empty disassembly. Warnings: {string.Join(" | ", res.Warnings)}; Error: {res.ErrorMessage}");
             Assert.Contains("0.5", res.RawDisassembly, StringComparison.Ordinal);
             Assert.Contains("0.25", res.RawDisassembly, StringComparison.Ordinal);
             Assert.DoesNotContain("0,5", res.RawDisassembly, StringComparison.Ordinal);

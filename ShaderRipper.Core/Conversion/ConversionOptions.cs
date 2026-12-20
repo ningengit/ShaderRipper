@@ -31,6 +31,8 @@ public sealed record ConversionOptions
     public int MaxParallelism { get; init; }
     public IReadOnlyList<GraphicsBackend> BackendPriorityOrder { get; init; } = DefaultBackendPriorityOrder;
     public TimeSpan ProcessTimeout { get; init; } = ExternalProcessRunner.DefaultTimeout;
+    public ReadabilityMode ReadabilityMode { get; init; } = ReadabilityMode.Conservative;
+    public int MaxExpressionDepth { get; init; } = HlslReadabilityTransforms.DefaultMaxExpressionDepth;
 
     public int EffectiveMaxParallelism =>
         MaxParallelism > 0 ? MaxParallelism : Math.Max(1, Environment.ProcessorCount - 1);
@@ -43,7 +45,7 @@ public sealed record ConversionOptions
 
     public string ComputeOptionsHash()
     {
-        string canonical = $"validateSpirv={ValidateSpirv};spirvCrossModel=50";
+        string canonical = $"validateSpirv={ValidateSpirv};spirvCrossModel=50;readability={ReadabilityMode};maxDepth={MaxExpressionDepth}";
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(canonical));
         return Convert.ToHexString(hash, 0, 8).ToLowerInvariant();
     }
@@ -68,7 +70,13 @@ public sealed record ConversionOptions
             CacheDirectory = cacheDir,
             MaxParallelism = settings.MaxParallelism,
             BackendPriorityOrder = priority,
-            ProcessTimeout = ExternalProcessRunner.DefaultTimeout
+            ProcessTimeout = ExternalProcessRunner.DefaultTimeout,
+            ReadabilityMode = Enum.TryParse(settings.ReadabilityMode, ignoreCase: true, out ReadabilityMode rm)
+                ? rm
+                : ReadabilityMode.Conservative,
+            MaxExpressionDepth = settings.MaxExpressionDepth > 0
+                ? settings.MaxExpressionDepth
+                : HlslReadabilityTransforms.DefaultMaxExpressionDepth
         };
     }
 

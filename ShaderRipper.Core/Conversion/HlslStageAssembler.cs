@@ -255,6 +255,14 @@ public static partial class HlslStageAssembler
         MergeResources(vsParsed, fsParsed, mergedResources, vsIdRenames, fsIdRenames, conflicts, warnings);
         MergeHelpers(vsParsed, fsParsed, mergedHelpers, vsCallRenames, fsCallRenames, conflicts, warnings);
 
+        // Hoist SPIRV-Cross specialization constants (#ifndef SPIRV_CROSS_CONSTANT_ID_* ... #endif
+        // and static const ... = SPIRV_CROSS_CONSTANT_ID_*;) ABOVE mergedResources so cbuffer/struct
+        // array dimensions referencing them compile cleanly (fixes Legacy Shaders/VertexLit/ShadowCaster).
+        var hoistedConsts = new List<string>();
+        var hoistedConstNames = new HashSet<string>(StringComparer.Ordinal);
+        ExtractHoistedSpecConstants(vsParsed, hoistedConsts, hoistedConstNames);
+        ExtractHoistedSpecConstants(fsParsed, hoistedConsts, hoistedConstNames);
+
         // Disambiguate stage-local static globals so VS and FS never collide on names like COLOR or _11.
         var vsStaticRenames = new List<(string OldName, string NewName)>();
         var fsStaticRenames = new List<(string OldName, string NewName)>();
@@ -309,6 +317,16 @@ public static partial class HlslStageAssembler
         }
         if (conflicts.Count > 0)
         {
+            sb.AppendLine();
+        }
+
+        // Emit hoisted specialization constants above resources
+        if (hoistedConsts.Count > 0)
+        {
+            foreach (string hc in hoistedConsts)
+            {
+                sb.AppendLine(hc);
+            }
             sb.AppendLine();
         }
 
@@ -596,13 +614,27 @@ public static partial class HlslStageAssembler
 
         // Pair by register key first, then by (kind, name) for non-register resources (e.g. auxiliary structs).
         var fsMatched = new HashSet<int>();
+        var emittedGlobalSymbols = new HashSet<string>(StringComparer.Ordinal);
+
+        void EmitVs(ResourceDecl decl, string text)
+        {
+            mergedOut.Add(text);
+            RecordEmittedSymbols(decl, text, emittedGlobalSymbols);
+        }
+
+        void EmitFs(ResourceDecl decl, string text)
+        {
+            mergedOut.Add(text);
+            RecordEmittedSymbols(decl, text, emittedGlobalSymbols);
+        }
 
         foreach (ResourceDecl vr in vs!.Resources)
         {
             int matchIdx = FindMatchingResourceIndex(vr, fs!.Resources, fsMatched);
             if (matchIdx < 0)
             {
-                mergedOut.Add(vr.Text);
+                string vrText = DisambiguateAgainstEmitted(vr, "vs_", emittedGlobalSymbols, vsRenames, warnings);
+                EmitVs(vr, vrText);
                 continue;
             }
 
@@ -612,12 +644,62 @@ public static partial class HlslStageAssembler
             if (string.Equals(NormalizeForCompare(vr.Text), NormalizeForCompare(fr.Text), StringComparison.Ordinal))
             {
                 // Identical declaration across both stages — emit once!
-                mergedOut.Add(vr.Text);
+                string sharedText = DisambiguateAgainstEmitted(vr, "vs_", emittedGlobalSymbols, vsRenames, warnings);
+                if (!ReferenceEquals(sharedText, vr.Text) && !string.Equals(sharedText, vr.Text, StringComparison.Ordinal))
+                {
+                    // Rare case where a matched identical decl collided with an earlier emitted symbol; keep both stages consistent.
+                    DisambiguateAgainstEmitted(fr, "vs_", new HashSet<string>(emittedGlobalSymbols, StringComparer.Ordinal), fsRenames, []);
+                }
+                EmitVs(vr, sharedText);
                 continue;
             }
 
             // Differing declaration sharing the same register or symbol name.
-            // Verified legal in fxc.exe for separate -E vert / -E frag entry points when symbol names differ.
+            // If both already have distinct symbol names (e.g. UnityPerDraw vs UnityPerMaterial),
+            // preserve Unity's exact cbuffer names; only rename colliding member names (e.g. cb1_m0).
+            bool distinctNames = !string.Equals(vr.Name, fr.Name, StringComparison.Ordinal);
+            if (distinctNames && !string.IsNullOrEmpty(vr.RegisterKey))
+            {
+                string vrText = vr.Text;
+                string frText = fr.Text;
+
+                if (vr.Kind == "cbuffer" && fr.Kind == "cbuffer")
+                {
+                    var sharedMembers = new HashSet<string>(vr.MemberNames, StringComparer.Ordinal);
+                    sharedMembers.IntersectWith(fr.MemberNames);
+                    sharedMembers.UnionWith(emittedGlobalSymbols.Intersect(vr.MemberNames, StringComparer.Ordinal));
+                    if (sharedMembers.Count > 0)
+                    {
+                        vrText = RenameCbufferMembers(vrText, sharedMembers, "vs_", vsRenames);
+                        frText = RenameCbufferMembers(frText, sharedMembers, "fs_", fsRenames);
+                    }
+                }
+                else
+                {
+                    vrText = DisambiguateAgainstEmitted(vr, "vs_", emittedGlobalSymbols, vsRenames, warnings);
+                }
+
+                warnings.Add($"Register {vr.RegisterKey} differs between Vertex ('{vr.Name}') and Fragment ('{fr.Name}'); kept both with distinct names.");
+                mergedOut.Add($"// Note: register({vr.RegisterKey}) has distinct layouts per stage (legal for separate vert/frag entry points)");
+                EmitVs(vr, vrText);
+
+                if (fr.Kind == "cbuffer")
+                {
+                    var fsCollide = new HashSet<string>(fr.MemberNames, StringComparer.Ordinal);
+                    fsCollide.IntersectWith(emittedGlobalSymbols);
+                    if (fsCollide.Count > 0)
+                    {
+                        frText = RenameCbufferMembers(frText, fsCollide, "fs_", fsRenames);
+                    }
+                }
+                else
+                {
+                    frText = DisambiguateAgainstEmitted(fr, "fs_", emittedGlobalSymbols, fsRenames, warnings);
+                }
+                EmitFs(fr, frText);
+                continue;
+            }
+
             if (!string.IsNullOrEmpty(vr.RegisterKey))
             {
                 warnings.Add($"Register {vr.RegisterKey} differs between Vertex ('{vr.Name}') and Fragment ('{fr.Name}'); kept both with vs_/fs_ prefixes.");
@@ -633,17 +715,99 @@ public static partial class HlslStageAssembler
             {
                 mergedOut.Add($"// Note: register({vr.RegisterKey}) has distinct layouts per stage (legal for separate vert/frag entry points)");
             }
-            mergedOut.Add(vsDisambig);
-            mergedOut.Add(fsDisambig);
+            EmitVs(vr, vsDisambig);
+            EmitFs(fr, fsDisambig);
         }
 
         for (int i = 0; i < fs!.Resources.Count; i++)
         {
             if (!fsMatched.Contains(i))
             {
-                mergedOut.Add(fs.Resources[i].Text);
+                ResourceDecl fr = fs.Resources[i];
+                string frText = DisambiguateAgainstEmitted(fr, "fs_", emittedGlobalSymbols, fsRenames, warnings);
+                EmitFs(fr, frText);
             }
         }
+    }
+
+    private static void RecordEmittedSymbols(ResourceDecl decl, string emittedText, HashSet<string> emittedGlobalSymbols)
+    {
+        if (decl.Kind == "cbuffer")
+        {
+            foreach (Match m in CbufferMemberRegex().Matches(emittedText))
+            {
+                emittedGlobalSymbols.Add(m.Groups["name"].Value);
+            }
+        }
+        else if (decl.Kind == "resource")
+        {
+            Match rm = ResourceDeclRegex().Match(emittedText);
+            if (rm.Success)
+            {
+                emittedGlobalSymbols.Add(rm.Groups["name"].Value);
+            }
+            else
+            {
+                Match lm = LooseGlobalDeclRegex().Match(emittedText);
+                if (lm.Success)
+                {
+                    emittedGlobalSymbols.Add(lm.Groups["name"].Value);
+                }
+                else
+                {
+                    emittedGlobalSymbols.Add(decl.Name);
+                }
+            }
+        }
+    }
+
+    private static string DisambiguateAgainstEmitted(
+        ResourceDecl decl,
+        string prefix,
+        HashSet<string> emittedGlobalSymbols,
+        List<(string OldName, string NewName)> stageRenames,
+        List<string> warnings)
+    {
+        if (decl.Kind == "cbuffer")
+        {
+            var colliding = new HashSet<string>(decl.MemberNames, StringComparer.Ordinal);
+            colliding.IntersectWith(emittedGlobalSymbols);
+            if (colliding.Count == 0)
+            {
+                return decl.Text;
+            }
+
+            warnings.Add($"Cbuffer '{decl.Name}' has {colliding.Count} member name collision(s) with another declaration; prefixed colliding members with '{prefix}'.");
+            return RenameCbufferMembers(decl.Text, colliding, prefix, stageRenames);
+        }
+
+        if (decl.Kind == "resource" && emittedGlobalSymbols.Contains(decl.Name))
+        {
+            warnings.Add($"Resource/global '{decl.Name}' collides with an already-emitted symbol; prefixed with '{prefix}'.");
+            return RenameResourceDecl(decl, prefix, stageRenames);
+        }
+
+        return decl.Text;
+    }
+
+    private static string RenameCbufferMembers(
+        string cbufferText,
+        HashSet<string> membersToRename,
+        string prefix,
+        List<(string OldName, string NewName)> stageRenames)
+    {
+        string text = cbufferText;
+        foreach (string member in membersToRename)
+        {
+            string newMember = prefix + member;
+            text = Regex.Replace(
+                text,
+                $@"\b{Regex.Escape(member)}\b",
+                newMember,
+                RegexOptions.CultureInvariant);
+            stageRenames.Add((member, newMember));
+        }
+        return text;
     }
 
     private static int FindMatchingResourceIndex(ResourceDecl vr, List<ResourceDecl> fsList, HashSet<int> matched)
@@ -964,7 +1128,7 @@ public static partial class HlslStageAssembler
             }
         }
 
-        // Single-line resource declaration (Texture*, Sampler*, Buffer*, uniform)
+        // Single-line resource declaration (Texture*, Sampler*, Buffer*, uniform, or loose $Globals scalar/vector/matrix)
         Match rm = ResourceDeclRegex().Match(item);
         if (rm.Success)
         {
@@ -974,7 +1138,78 @@ public static partial class HlslStageAssembler
             return;
         }
 
+        Match lm = LooseGlobalDeclRegex().Match(item);
+        if (lm.Success)
+        {
+            string resName = lm.Groups["name"].Value;
+            stage.Resources.Add(new ResourceDecl("resource", resName, null, item, []));
+            return;
+        }
+
         stage.Extras.Add(item);
+    }
+
+    private static void ExtractHoistedSpecConstants(
+        ParsedStage? stage,
+        List<string> hoistedOut,
+        HashSet<string> hoistedNames)
+    {
+        if (stage is null)
+        {
+            return;
+        }
+
+        var remainingExtras = new List<string>();
+        bool insideSpecGuard = false;
+        foreach (string extra in stage.Extras)
+        {
+            string trimmed = extra.Trim();
+            if (trimmed.StartsWith("#ifndef SPIRV_CROSS_CONSTANT_ID_", StringComparison.Ordinal) ||
+                trimmed.StartsWith("#ifdef SPIRV_CROSS_CONSTANT_ID_", StringComparison.Ordinal))
+            {
+                insideSpecGuard = true;
+                hoistedOut.Add(extra);
+                continue;
+            }
+            if (insideSpecGuard)
+            {
+                hoistedOut.Add(extra);
+                if (trimmed.StartsWith("#endif", StringComparison.Ordinal))
+                {
+                    insideSpecGuard = false;
+                }
+                continue;
+            }
+            if (extra.Contains("SPIRV_CROSS_CONSTANT_ID_", StringComparison.Ordinal))
+            {
+                hoistedOut.Add(extra);
+            }
+            else
+            {
+                remainingExtras.Add(extra);
+            }
+        }
+        // Deduplicate identical consecutive #ifndef/#define/#endif blocks across VS/FS? Wait: #ifndef is already idempotent!
+        stage.Extras.Clear();
+        stage.Extras.AddRange(remainingExtras);
+
+        var remainingStatics = new List<StaticDecl>();
+        foreach (StaticDecl st in stage.Statics)
+        {
+            if (st.Text.Contains("SPIRV_CROSS_CONSTANT_ID_", StringComparison.Ordinal))
+            {
+                if (hoistedNames.Add(st.Name))
+                {
+                    hoistedOut.Add(st.Text);
+                }
+            }
+            else
+            {
+                remainingStatics.Add(st);
+            }
+        }
+        stage.Statics.Clear();
+        stage.Statics.AddRange(remainingStatics);
     }
 
     private static string ApplyIdentifierRenames(string text, IReadOnlyList<(string OldName, string NewName)> renames)
@@ -1057,6 +1292,9 @@ public static partial class HlslStageAssembler
 
     [GeneratedRegex(@"(?:Texture|Sampler|Buffer|StructuredBuffer|ByteAddressBuffer|RWTexture|RWBuffer|RWStructuredBuffer|RWByteAddressBuffer|uniform\b)[^;]*?\b(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*(?:\[[^\]]*\])?\s*(?::\s*register\((?<reg>[A-Za-z0-9]+)\))?\s*;", RegexOptions.Compiled)]
     private static partial Regex ResourceDeclRegex();
+
+    [GeneratedRegex(@"^(?:row_major\s+|column_major\s+)?(?:float|int|uint|half|bool)[234]?(?:x[234])?\s+(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*(?:\[\d+\])?\s*;$", RegexOptions.Compiled)]
+    private static partial Regex LooseGlobalDeclRegex();
 
     [GeneratedRegex(@"\s+", RegexOptions.Compiled)]
     private static partial Regex WhitespaceRegex();

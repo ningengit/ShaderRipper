@@ -530,7 +530,8 @@ public sealed record ConversionResult(
     string? UnsupportedReason = null,
     string? ConverterId = null,
     string? EntryPoint = null,
-    bool FromCache = false);
+    bool FromCache = false,
+    int UnresolvedSemanticsCount = 0);
 
 /// <summary>
 /// Progress report payload for background load and export operations.

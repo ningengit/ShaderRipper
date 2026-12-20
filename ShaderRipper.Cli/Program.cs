@@ -27,6 +27,7 @@ internal static class Program
         bool runStage4c = false;
         string? stage4dMode = null;
         string? stage5aMode = null;
+        string? stage5bMode = null;
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -70,6 +71,10 @@ internal static class Program
             {
                 stage5aMode = args[++i];
             }
+            else if (args[i] == "--stage5b" && i + 1 < args.Length)
+            {
+                stage5bMode = args[++i];
+            }
             else if (args[i] == "--game-only")
             {
                 // checked below
@@ -92,6 +97,21 @@ internal static class Program
         if (runCheck0)
         {
             return await Stage4aSpikeRunner.RunCheck0Async(scanRoot, tpkPath, cfg.GamePaths, buildDirs, args.Contains("--game-only"));
+        }
+
+        if (!string.IsNullOrWhiteSpace(stage5bMode))
+        {
+            string stage5bOut = outArg ?? Path.Combine(Directory.GetCurrentDirectory(), "local_reports", "stage5b");
+            return await Stage5bRunner.RunAsync(
+                stage5bMode,
+                scanRoot,
+                tpkPath,
+                cfg.GamePaths,
+                buildDirs,
+                fxcArg ?? cfg.FxcPath,
+                cfg.SpirvValPath,
+                cfg.DxbcCompilerPath,
+                stage5bOut);
         }
 
         if (!string.IsNullOrWhiteSpace(stage5aMode))

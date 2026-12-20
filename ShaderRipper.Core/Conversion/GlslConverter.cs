@@ -14,7 +14,7 @@ public sealed class GlslConverter : IBackendConverter
 {
     public const string GlslId = "glsl-glslang";
     public const string GlesId = "gles-glslang";
-    public const string Version = "1.0.0";
+    public const string Version = "1.1.1";
 
     private readonly GraphicsBackend _targetBackend;
 
@@ -77,7 +77,15 @@ public sealed class GlslConverter : IBackendConverter
         return false;
     }
 
-    public static string RewriteVersionForGlslang(string glsl, out string? rewriteNote)
+    private static bool HasDefaultFloatPrecision(string glsl) =>
+        glsl.Contains("precision highp float;", StringComparison.Ordinal) ||
+        glsl.Contains("precision mediump float;", StringComparison.Ordinal) ||
+        glsl.Contains("precision lowp float;", StringComparison.Ordinal);
+
+    public static string RewriteVersionForGlslang(string glsl, out string? rewriteNote) =>
+        RewriteVersionForGlslang(glsl, ShaderStage.Vertex, out rewriteNote);
+
+    public static string RewriteVersionForGlslang(string glsl, ShaderStage stage, out string? rewriteNote)
     {
         rewriteNote = null;
         if (string.IsNullOrEmpty(glsl))
@@ -103,6 +111,7 @@ public sealed class GlslConverter : IBackendConverter
         }
 
         bool isEs = parts.Length >= 3 && string.Equals(parts[2], "es", StringComparison.OrdinalIgnoreCase);
+        string firstLineReplaced = firstLine;
 
         if (isEs)
         {
@@ -110,14 +119,16 @@ public sealed class GlslConverter : IBackendConverter
             {
                 const string replacement = "#version 310 es";
                 rewriteNote = $"Rewrote '{trimmed}' -> '{replacement}' for glslangValidator -G";
-                return replacement + rest;
+                firstLineReplaced = replacement;
             }
-            // Leave #version 100 (GLES2) as-is because attribute/varying/gl_FragColor/texture2D
-            // require full syntax lowering rather than a safe version bump.
-            return glsl;
+            else if (ver == 100)
+            {
+                // Leave #version 100 (GLES2) as-is because attribute/varying/gl_FragColor/texture2D
+                // require full syntax lowering rather than a safe version bump.
+                return glsl;
+            }
         }
-
-        if (ver is >= 130 and < 430)
+        else if (ver is >= 130 and < 430)
         {
             bool needs430 = rest.Contains("location", StringComparison.Ordinal) &&
                             rest.Contains("uniform", StringComparison.Ordinal) &&
@@ -126,11 +137,19 @@ public sealed class GlslConverter : IBackendConverter
             {
                 string replacement = needs430 ? "#version 430" : "#version 330";
                 rewriteNote = $"Rewrote '{trimmed}' -> '{replacement}' for glslangValidator -G";
-                return replacement + rest;
+                firstLineReplaced = replacement;
             }
         }
 
-        return glsl;
+        if (isEs && stage == ShaderStage.Fragment && !HasDefaultFloatPrecision(normalized))
+        {
+            const string precisionLine = "\nprecision highp float;";
+            string note = "Inserted missing 'precision highp float;' for GLSL ES fragment shader (explicit qualifiers still override).";
+            rewriteNote = rewriteNote is null ? note : $"{rewriteNote}; {note}";
+            return firstLineReplaced + precisionLine + rest;
+        }
+
+        return firstLineReplaced + rest;
     }
 
     public static bool TrySplitStageGlsl(
@@ -366,7 +385,7 @@ public sealed class GlslConverter : IBackendConverter
                 EntryPoint: "main");
         }
 
-        stageGlsl = RewriteVersionForGlslang(stageGlsl, out string? versionNote);
+        stageGlsl = RewriteVersionForGlslang(stageGlsl, variant.Stage, out string? versionNote);
         if (versionNote is not null)
         {
             warnings.Add(versionNote);
@@ -467,9 +486,25 @@ public sealed class GlslConverter : IBackendConverter
                 warnings.Add(cross.StdErr.Trim());
             }
 
-            string entryPoint = DxbcConverter.ExtractHlslEntryPoint(cross.StdOut) ?? "main";
+            string hlsl = cross.StdOut;
+            HlslNonDxbcSemanticRestorer.NonDxbcRestoreResult semRes = HlslNonDxbcSemanticRestorer.RestoreSemantics(hlsl, variant.Stage);
+            hlsl = semRes.Hlsl;
+            if (semRes.UnresolvedCount > 0)
+            {
+                warnings.Add($"{semRes.UnresolvedCount} input/output semantic(s) unresolved (kept generic TEXCOORD).");
+            }
+
+            var (readableHlsl, readabilityNote) = HlslReadabilityTransforms.Apply(
+                hlsl, context.Options.ReadabilityMode, context.Options.MaxExpressionDepth);
+            hlsl = readableHlsl;
+            if (readabilityNote is not null)
+            {
+                warnings.Add(readabilityNote);
+            }
+
+            string entryPoint = DxbcConverter.ExtractHlslEntryPoint(hlsl) ?? "main";
             return new ConversionResult(
-                Hlsl: cross.StdOut,
+                Hlsl: hlsl,
                 Success: true,
                 Warnings: warnings,
                 RawDisassembly: stageGlsl,
@@ -479,7 +514,8 @@ public sealed class GlslConverter : IBackendConverter
                 ShaderProfile: profile,
                 Keywords: variant.Keywords,
                 ConverterId: ConverterId,
-                EntryPoint: entryPoint);
+                EntryPoint: entryPoint,
+                UnresolvedSemanticsCount: semRes.UnresolvedCount);
         }
         finally
         {

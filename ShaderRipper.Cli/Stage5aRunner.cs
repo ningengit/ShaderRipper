@@ -380,13 +380,15 @@ internal static partial class Stage5aRunner
 
     private static void AppendBuildResult(StringBuilder sb, BuildVerifyResult r, bool includeShaderNamesInErrors)
     {
+        int nonEmptyPasses = Math.Max(0, r.PassesTotal - r.PassesEmpty);
+        int expectedVs = r.PassesTotal - r.PassesEmpty; // full denominator report note below
         sb.AppendLine($"## {r.Label}");
         sb.AppendLine($"- Shaders: **{r.TotalShaders}** total, **{r.ExportableShaders}** exportable (OK/Partial)");
-        sb.AppendLine($"- Passes: **{r.PassesTotal}** total — Converted: **{r.PassesConverted}**, PartialFallback: **{r.PassesPartialFallback}**, FallbackStub: **{r.PassesFallbackStub}**, Unsupported: **{r.PassesUnsupported}**, Empty: **{r.PassesEmpty}**");
+        sb.AppendLine($"- Passes: **{r.PassesTotal}** total ({nonEmptyPasses} non-empty) — Converted: **{r.PassesConverted}**, PartialFallback: **{r.PassesPartialFallback}**, FallbackStub: **{r.PassesFallbackStub}**, Unsupported: **{r.PassesUnsupported}**, Empty: **{r.PassesEmpty}**");
         sb.AppendLine($"- Assembled passes with HLSL (`fxc` tested twice on same file): **{r.PassesWithHlsl}**");
-        sb.AppendLine($"  - Vertex (`-E vert`): **{r.VertexFxcOk}/{r.VertexTested} ({Pct(r.VertexFxcOk, r.VertexTested)})**");
-        sb.AppendLine($"  - Fragment (`-E frag`): **{r.FragmentFxcOk}/{r.FragmentTested} ({Pct(r.FragmentFxcOk, r.FragmentTested)})**");
-        sb.AppendLine($"  - Both pass on same file: **{r.BothFxcOk}/{r.BothTested} ({Pct(r.BothFxcOk, r.BothTested)})**");
+        sb.AppendLine($"  - Vertex (`-E vert`, tested denom): **{r.VertexFxcOk}/{r.VertexTested} ({Pct(r.VertexFxcOk, r.VertexTested)})**");
+        sb.AppendLine($"  - Fragment (`-E frag`, full non-empty denom): **{r.FragmentFxcOk}/{nonEmptyPasses} ({Pct(r.FragmentFxcOk, nonEmptyPasses)})** (tested: {r.FragmentTested})");
+        sb.AppendLine($"  - Full-denominator pass rate (`both/all`, including FS-only passes that compiled): **{r.BothFxcOk}/{nonEmptyPasses} ({Pct(r.BothFxcOk, nonEmptyPasses)})** (VS+FS pairs tested: {r.BothTested}, expected non-empty: {expectedVs})");
         if (r.FxcByBackend.Count > 0)
         {
             sb.AppendLine("- Both-pass rate by backend: " + string.Join(", ", r.FxcByBackend.OrderBy(k => k.Key).Select(k => $"{k.Key}={k.Value.Ok}/{k.Value.Tested} ({Pct(k.Value.Ok, k.Value.Tested)})")));

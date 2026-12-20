@@ -303,9 +303,9 @@ internal static partial class Stage4dRunner
                         optPHlsl = await CrossAndRestoreAsync(spirvCrossPath, tmpOptP, container);
                 }
 
-                string stripPreciseHlsl = HlslReadabilityTransforms.StripPrecise(baseHlsl);
-                string inlineHlsl = HlslReadabilityTransforms.InlineSingleUseTemps(baseHlsl);
-                string combinedHlsl = HlslReadabilityTransforms.InlineSingleUseTemps(HlslReadabilityTransforms.StripPrecise(optOHlsl));
+                string stripPreciseHlsl = ShaderRipper.Core.Conversion.HlslReadabilityTransforms.StripPrecise(baseHlsl);
+                string inlineHlsl = ShaderRipper.Core.Conversion.HlslReadabilityTransforms.InlineSingleUseTemps(baseHlsl, 0);
+                string combinedHlsl = ShaderRipper.Core.Conversion.HlslReadabilityTransforms.InlineSingleUseTemps(ShaderRipper.Core.Conversion.HlslReadabilityTransforms.StripPrecise(optOHlsl), 0);
 
                 var map = new Dictionary<string, string>
                 {
@@ -321,7 +321,7 @@ internal static partial class Stage4dRunner
                 foreach (string vName in variants)
                 {
                     string h = map[vName];
-                    var m = HlslReadabilityTransforms.Measure(h);
+                    var m = ShaderRipper.Core.Conversion.HlslReadabilityTransforms.Measure(h);
                     linesByVar[vName].Add(m.LineCount);
                     tempsByVar[vName].Add(m.TempCount);
                     depthByVar[vName].Add(m.MaxExprNestingDepth);

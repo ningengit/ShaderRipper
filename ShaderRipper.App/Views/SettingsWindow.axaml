@@ -103,6 +103,21 @@
           <NumericUpDown Value="{Binding MaxParallelism, Mode=TwoWay}" Minimum="0" Maximum="64" Increment="1" FormatString="0" Width="120" />
         </StackPanel>
 
+        <Border Height="1" Background="#2A303C" Margin="0,4" />
+        <TextBlock Text="Readability" FontSize="16" FontWeight="SemiBold" Foreground="#F3F4F6" />
+        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <TextBlock Text="Mode:" Foreground="#D1D5DB" VerticalAlignment="Center" />
+          <ComboBox ItemsSource="{Binding ReadabilityModes}"
+                    SelectedItem="{Binding ReadabilityMode, Mode=TwoWay}"
+                    Width="160" />
+          <TextBlock Text="Max expr depth:" Foreground="#D1D5DB" VerticalAlignment="Center" Margin="8,0,0,0" />
+          <NumericUpDown Value="{Binding MaxExpressionDepth, Mode=TwoWay}" Minimum="1" Maximum="16" Increment="1" FormatString="0" Width="100" />
+        </StackPanel>
+        <TextBlock Text="Conservative strips 'precise' (may allow FMA / tiny ULP diffs). Readable also inlines single-use temps up to max depth."
+                   FontSize="11"
+                   Foreground="#9CA3AF"
+                   TextWrapping="Wrap" />
+
         <CheckBox IsChecked="{Binding EnableMacroRefolding, Mode=TwoWay}"
                   Content="Enable exact HLSL macro re-folding (readability only, off by default)"
                   Foreground="#D1D5DB" />

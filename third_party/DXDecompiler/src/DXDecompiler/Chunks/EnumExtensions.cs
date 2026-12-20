@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -7,12 +8,8 @@ namespace DXDecompiler.Chunks
 {
 	public static class EnumExtensions
 	{
-		private static readonly Dictionary<Type, Dictionary<Type, Dictionary<Enum, Attribute[]>>> AttributeValues;
-
-		static EnumExtensions()
-		{
-			AttributeValues = new Dictionary<Type, Dictionary<Type, Dictionary<Enum, Attribute[]>>>();
-		}
+		private static readonly ConcurrentDictionary<Type, ConcurrentDictionary<Type, Dictionary<Enum, Attribute[]>>> AttributeValues =
+			new ConcurrentDictionary<Type, ConcurrentDictionary<Type, Dictionary<Enum, Attribute[]>>>();
 
 		public static string GetDescription(this Enum value, ChunkType chunkType = ChunkType.Unknown)
 		{
@@ -30,18 +27,16 @@ namespace DXDecompiler.Chunks
 			where TAttribute : Attribute
 		{
 			Type type = value.GetType();
-
-			if(!AttributeValues.ContainsKey(type))
-				AttributeValues[type] = new Dictionary<Type, Dictionary<Enum, Attribute[]>>();
-
-			var attributeValuesForType = AttributeValues[type];
+			var attributeValuesForType = AttributeValues.GetOrAdd(
+				type,
+				_ => new ConcurrentDictionary<Type, Dictionary<Enum, Attribute[]>>());
 
 			var attributeType = typeof(TAttribute);
-			if(!attributeValuesForType.ContainsKey(attributeType))
-				attributeValuesForType[attributeType] = Enum.GetValues(type).Cast<Enum>().Distinct()
-					.ToDictionary(x => x, GetAttribute<TAttribute>);
+			var attributeValues = attributeValuesForType.GetOrAdd(
+				attributeType,
+				_ => Enum.GetValues(type).Cast<Enum>().Distinct()
+					.ToDictionary(x => x, GetAttribute<TAttribute>));
 
-			var attributeValues = attributeValuesForType[attributeType];
 			if(!attributeValues.ContainsKey(value))
 				throw new ArgumentException(string.Format("Could not find attribute value for type '{0}' and value '{1}'.", type, value));
 			return getValueCallback((TAttribute[])attributeValues[value], value);

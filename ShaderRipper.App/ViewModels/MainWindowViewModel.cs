@@ -79,6 +79,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private string _toolWarningMessage = string.Empty;
 
+    [ObservableProperty]
+    private ReadabilityMode _selectedReadabilityMode = ReadabilityMode.Conservative;
+
+    public IReadOnlyList<ReadabilityMode> ReadabilityModes { get; } =
+    [
+        ReadabilityMode.Off,
+        ReadabilityMode.Conservative,
+        ReadabilityMode.Readable
+    ];
+
     public string LogFilePath => _logger.LogFilePath;
 
     public MainWindowViewModel(
@@ -230,9 +240,23 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    partial void OnSelectedReadabilityModeChanged(ReadabilityMode value)
+    {
+        if (Settings is null)
+        {
+            return;
+        }
+        Settings.ReadabilityMode = value.ToString();
+        _conversionService?.UpdateOptions(ConversionOptions.FromAppSettings(Settings));
+    }
+
     public void RefreshToolValidation(AppSettings settings)
     {
         Settings = settings;
+        if (Enum.TryParse(settings.ReadabilityMode, ignoreCase: true, out ReadabilityMode rm))
+        {
+            SelectedReadabilityMode = rm;
+        }
         if (_bundleLoader is BundleLoader realLoader)
         {
             realLoader.SetClassDataTpkPath(settings.ClassDataTpkPath);

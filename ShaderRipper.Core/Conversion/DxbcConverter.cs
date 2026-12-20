@@ -18,7 +18,7 @@ namespace ShaderRipper.Core.Conversion;
 public sealed partial class DxbcConverter : IBackendConverter
 {
     public const string Id = "dxbc-spirv";
-    public const string Version = "1.0.0";
+    public const string Version = "1.1.0";
 
     private static readonly string[] Sm5IntrinsicMarkers =
     [
@@ -309,6 +309,20 @@ public sealed partial class DxbcConverter : IBackendConverter
             {
                 HlslSemanticRestorer.RestoreResult rr = HlslSemanticRestorer.RestoreSemantics(hlsl, container);
                 hlsl = rr.Hlsl;
+            }
+
+            if (variant.Parameters is not null)
+            {
+                DxbcNameRestorer.NameRestoreResult nr = DxbcNameRestorer.RestoreNames(hlsl, variant.Parameters);
+                hlsl = nr.Hlsl;
+            }
+
+            var (readableHlsl, readabilityNote) = HlslReadabilityTransforms.Apply(
+                hlsl, context.Options.ReadabilityMode, context.Options.MaxExpressionDepth);
+            hlsl = readableHlsl;
+            if (readabilityNote is not null)
+            {
+                warnings.Add(readabilityNote);
             }
 
             bool escalated = false;
