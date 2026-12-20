@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ShaderRipper.Core\ShaderRipper.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.2.5" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.2.5" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.5" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.2.5" />
+    <PackageReference Include="Avalonia.AvaloniaEdit" Version="11.2.0" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\Hlsl.xshd" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\tools\spirv-cross.exe" Link="tools\spirv-cross.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\tools\spirv-cross.exe')" />
+    <None Include="..\tools\glslangValidator.exe" Link="tools\glslangValidator.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\tools\glslangValidator.exe')" />
+    <None Include="..\tools\spirv-val.exe" Link="tools\spirv-val.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\tools\spirv-val.exe')" />
+    <None Include="..\tools\dxbc_compiler.exe" Link="tools\dxbc_compiler.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\tools\dxbc_compiler.exe')" />
+    <None Include="..\THIRD_PARTY_NOTICES.txt" Link="THIRD_PARTY_NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

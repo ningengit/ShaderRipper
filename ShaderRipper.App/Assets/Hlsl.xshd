@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SyntaxDefinition name="HLSL" extensions=".shader;.hlsl;.cginc" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <Color name="Comment" foreground="#6A9955" />
+  <Color name="String" foreground="#CE9178" />
+  <Color name="Preprocessor" foreground="#C586C0" />
+  <Color name="ShaderLabKeyword" foreground="#569CD6" fontWeight="bold" />
+  <Color name="HlslKeyword" foreground="#C586C0" />
+  <Color name="HlslType" foreground="#4EC9B0" />
+  <Color name="Semantic" foreground="#9CDCFE" />
+  <Color name="Number" foreground="#B5CEA8" />
+
+  <RuleSet>
+    <Span color="Comment" begin="//" />
+    <Span color="Comment" multiline="true" begin="/\*" end="\*/" />
+    <Span color="String">
+      <Begin>"</Begin>
+      <End>"</End>
+    </Span>
+    <Span color="Preprocessor" begin="#" />
+
+    <Keywords color="ShaderLabKeyword">
+      <Word>Shader</Word>
+      <Word>Properties</Word>
+      <Word>SubShader</Word>
+      <Word>Pass</Word>
+      <Word>UsePass</Word>
+      <Word>GrabPass</Word>
+      <Word>Tags</Word>
+      <Word>LOD</Word>
+      <Word>Cull</Word>
+      <Word>ZWrite</Word>
+      <Word>ZTest</Word>
+      <Word>ZClip</Word>
+      <Word>Blend</Word>
+      <Word>BlendOp</Word>
+      <Word>ColorMask</Word>
+      <Word>Stencil</Word>
+      <Word>Offset</Word>
+      <Word>AlphaToMask</Word>
+      <Word>Conservative</Word>
+      <Word>Fog</Word>
+      <Word>Mode</Word>
+      <Word>Lighting</Word>
+      <Word>Ref</Word>
+      <Word>ReadMask</Word>
+      <Word>WriteMask</Word>
+      <Word>Comp</Word>
+      <Word>Fail</Word>
+      <Word>ZFail</Word>
+      <Word>FallBack</Word>
+      <Word>Fallback</Word>
+      <Word>CustomEditor</Word>
+      <Word>CustomEditorForRenderPipeline</Word>
+      <Word>Dependency</Word>
+      <Word>HLSLPROGRAM</Word>
+      <Word>ENDHLSL</Word>
+      <Word>CGPROGRAM</Word>
+      <Word>ENDCG</Word>
+      <Word>HLSLINCLUDE</Word>
+      <Word>CGINCLUDE</Word>
+      <Word>Range</Word>
+      <Word>Color</Word>
+      <Word>Vector</Word>
+      <Word>Float</Word>
+      <Word>Int</Word>
+      <Word>2D</Word>
+      <Word>3D</Word>
+      <Word>Cube</Word>
+      <Word>2DArray</Word>
+      <Word>CubeArray</Word>
+    </Keywords>
+
+    <Keywords color="HlslKeyword">
+      <Word>struct</Word>
+      <Word>cbuffer</Word>
+      <Word>tbuffer</Word>
+      <Word>return</Word>
+      <Word>if</Word>
+      <Word>else</Word>
+      <Word>for</Word>
+      <Word>while</Word>
+      <Word>do</Word>
+      <Word>switch</Word>
+      <Word>case</Word>
+      <Word>break</Word>
+      <Word>continue</Word>
+      <Word>discard</Word>
+      <Word>in</Word>
+      <Word>out</Word>
+      <Word>inout</Word>
+      <Word>uniform</Word>
+      <Word>static</Word>
+      <Word>const</Word>
+      <Word>register</Word>
+      <Word>packoffset</Word>
+      <Word>true</Word>
+      <Word>false</Word>
+    </Keywords>
+
+    <Keywords color="HlslType">
+      <Word>void</Word>
+      <Word>bool</Word>
+      <Word>int</Word>
+      <Word>uint</Word>
+      <Word>float</Word>
+      <Word>float2</Word>
+      <Word>float3</Word>
+      <Word>float4</Word>
+      <Word>float2x2</Word>
+      <Word>float3x3</Word>
+      <Word>float4x4</Word>
+      <Word>half</Word>
+      <Word>half2</Word>
+      <Word>half3</Word>
+      <Word>half4</Word>
+      <Word>half3x3</Word>
+      <Word>half4x4</Word>
+      <Word>fixed</Word>
+      <Word>fixed2</Word>
+      <Word>fixed3</Word>
+      <Word>fixed4</Word>
+      <Word>int2</Word>
+      <Word>int3</Word>
+      <Word>int4</Word>
+      <Word>uint2</Word>
+      <Word>uint3</Word>
+      <Word>uint4</Word>
+      <Word>sampler2D</Word>
+      <Word>samplerCUBE</Word>
+      <Word>Texture2D</Word>
+      <Word>Texture3D</Word>
+      <Word>TextureCube</Word>
+      <Word>Texture2DArray</Word>
+      <Word>SamplerState</Word>
+      <Word>SamplerComparisonState</Word>
+    </Keywords>
+
+    <Keywords color="Semantic">
+      <Word>POSITION</Word>
+      <Word>NORMAL</Word>
+      <Word>TANGENT</Word>
+      <Word>COLOR</Word>
+      <Word>TEXCOORD0</Word>
+      <Word>TEXCOORD1</Word>
+      <Word>TEXCOORD2</Word>
+      <Word>TEXCOORD3</Word>
+      <Word>SV_POSITION</Word>
+      <Word>SV_Position</Word>
+      <Word>SV_TARGET</Word>
+      <Word>SV_Target</Word>
+      <Word>SV_Target0</Word>
+      <Word>SV_Target1</Word>
+      <Word>SV_Depth</Word>
+      <Word>SV_VertexID</Word>
+      <Word>SV_InstanceID</Word>
+    </Keywords>
+
+    <Rule color="Number">\b0[xX][0-9a-fA-F]+\b|\b[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?[fFhH]?\b</Rule>
+  </RuleSet>
+</SyntaxDefinition>

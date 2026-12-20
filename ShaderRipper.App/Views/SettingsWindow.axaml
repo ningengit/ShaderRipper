@@ -1,0 +1,120 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:ShaderRipper.App.ViewModels"
+        x:Class="ShaderRipper.App.Views.SettingsWindow"
+        x:DataType="vm:SettingsViewModel"
+        Title="ShaderRipper Settings"
+        Width="700"
+        Height="720"
+        MinWidth="600"
+        MinHeight="560"
+        WindowStartupLocation="CenterOwner"
+        Background="#161920">
+
+  <Grid RowDefinitions="*,Auto" Margin="20">
+    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" Padding="0,0,10,0">
+      <StackPanel Spacing="14">
+        <TextBlock Text="External Tool Paths" FontSize="16" FontWeight="SemiBold" Foreground="#F3F4F6" />
+
+        <StackPanel Spacing="4">
+          <TextBlock Text="dxbc_compiler.exe (primary DXBC converter)" Foreground="#D1D5DB" FontWeight="Medium" />
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBox Grid.Column="0" Text="{Binding DxbcCompilerPath, Mode=TwoWay}" Background="#1E232D" Foreground="#E5E7EB" />
+            <Button Grid.Column="1" Classes="toolbar" Content="Browse..." Margin="8,0,0,0" Click="OnBrowseDxbcCompilerClick" />
+          </Grid>
+          <TextBlock Text="{Binding DxbcCompilerStatus}" FontSize="11" Foreground="#9CA3AF" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+
+        <StackPanel Spacing="4">
+          <TextBlock Text="spirv-cross.exe" Foreground="#D1D5DB" FontWeight="Medium" />
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBox Grid.Column="0" Text="{Binding SpirvCrossPath, Mode=TwoWay}" Background="#1E232D" Foreground="#E5E7EB" />
+            <Button Grid.Column="1" Classes="toolbar" Content="Browse..." Margin="8,0,0,0" Click="OnBrowseSpirvCrossClick" />
+          </Grid>
+          <TextBlock Text="{Binding SpirvCrossStatus}" FontSize="11" Foreground="#9CA3AF" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+
+        <StackPanel Spacing="4">
+          <TextBlock Text="glslangValidator.exe" Foreground="#D1D5DB" FontWeight="Medium" />
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBox Grid.Column="0" Text="{Binding GlslangValidatorPath, Mode=TwoWay}" Background="#1E232D" Foreground="#E5E7EB" />
+            <Button Grid.Column="1" Classes="toolbar" Content="Browse..." Margin="8,0,0,0" Click="OnBrowseGlslangClick" />
+          </Grid>
+          <TextBlock Text="{Binding GlslangStatus}" FontSize="11" Foreground="#9CA3AF" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+
+        <StackPanel Spacing="4">
+          <TextBlock Text="spirv-val.exe (optional SPIR-V validator)" Foreground="#D1D5DB" FontWeight="Medium" />
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBox Grid.Column="0" Text="{Binding SpirvValPath, Mode=TwoWay}" Background="#1E232D" Foreground="#E5E7EB" />
+            <Button Grid.Column="1" Classes="toolbar" Content="Browse..." Margin="8,0,0,0" Click="OnBrowseSpirvValClick" />
+          </Grid>
+          <TextBlock Text="{Binding SpirvValStatus}" FontSize="11" Foreground="#9CA3AF" TextTrimming="CharacterEllipsis" />
+          <CheckBox IsChecked="{Binding ValidateSpirv, Mode=TwoWay}"
+                    Content="Run spirv-val validation during conversion (logs warnings)"
+                    Foreground="#D1D5DB" />
+        </StackPanel>
+
+        <StackPanel Spacing="4">
+          <TextBlock Text="classdata.tpk (optional — for stripped builds)" Foreground="#D1D5DB" FontWeight="Medium" />
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBox Grid.Column="0" Text="{Binding ClassDataTpkPath, Mode=TwoWay}" Background="#1E232D" Foreground="#E5E7EB" />
+            <Button Grid.Column="1" Classes="toolbar" Content="Browse..." Margin="8,0,0,0" Click="OnBrowseClassDataTpkClick" />
+          </Grid>
+          <TextBlock Text="{Binding ClassDataTpkStatus}" FontSize="11" Foreground="#9CA3AF" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+
+        <Border Height="1" Background="#2A303C" Margin="0,4" />
+        <TextBlock Text="Backend Priority Order" FontSize="16" FontWeight="SemiBold" Foreground="#F3F4F6" />
+        <Grid ColumnDefinitions="*,Auto">
+          <ListBox Grid.Column="0"
+                   ItemsSource="{Binding BackendPriority}"
+                   SelectedItem="{Binding SelectedBackend, Mode=TwoWay}"
+                   Height="120"
+                   Background="#1E232D"
+                   Foreground="#E5E7EB"
+                   BorderBrush="#333B48"
+                   BorderThickness="1" />
+          <StackPanel Grid.Column="1" Spacing="6" Margin="8,0,0,0" VerticalAlignment="Center">
+            <Button Classes="toolbar" Content="Move Up" Command="{Binding MoveBackendUpCommand}" />
+            <Button Classes="toolbar" Content="Move Down" Command="{Binding MoveBackendDownCommand}" />
+          </StackPanel>
+        </Grid>
+
+        <Border Height="1" Background="#2A303C" Margin="0,4" />
+        <TextBlock Text="Conversion Cache &amp; Parallelism" FontSize="16" FontWeight="SemiBold" Foreground="#F3F4F6" />
+
+        <CheckBox IsChecked="{Binding EnableConversionCache, Mode=TwoWay}"
+                  Content="Enable disk conversion cache"
+                  Foreground="#D1D5DB" />
+
+        <StackPanel Spacing="4">
+          <TextBlock Text="Cache directory" Foreground="#D1D5DB" FontWeight="Medium" />
+          <Grid ColumnDefinitions="*,Auto,Auto">
+            <TextBox Grid.Column="0" Text="{Binding CacheDirectory, Mode=TwoWay}" Background="#1E232D" Foreground="#E5E7EB" />
+            <Button Grid.Column="1" Classes="toolbar" Content="Browse..." Margin="8,0,0,0" Click="OnBrowseCacheDirClick" />
+            <Button Grid.Column="2" Classes="toolbar" Content="Clear Cache" Margin="8,0,0,0" Command="{Binding ClearCacheCommand}" />
+          </Grid>
+          <TextBlock Text="{Binding CacheStatusText}" FontSize="11" Foreground="#9CA3AF" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <TextBlock Text="Max parallelism (0 = auto):" Foreground="#D1D5DB" VerticalAlignment="Center" />
+          <NumericUpDown Value="{Binding MaxParallelism, Mode=TwoWay}" Minimum="0" Maximum="64" Increment="1" FormatString="0" Width="120" />
+        </StackPanel>
+
+        <CheckBox IsChecked="{Binding EnableMacroRefolding, Mode=TwoWay}"
+                  Content="Enable exact HLSL macro re-folding (readability only, off by default)"
+                  Foreground="#D1D5DB" />
+      </StackPanel>
+    </ScrollViewer>
+
+    <DockPanel Grid.Row="1" Margin="0,16,0,0">
+      <Button DockPanel.Dock="Left" Classes="toolbar" Content="Reset Defaults" Command="{Binding ResetDefaultsCommand}" />
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+        <Button Classes="toolbar" Content="Cancel" Click="OnCancelClick" />
+        <Button Classes="accent" Content="Save" Click="OnSaveClick" />
+      </StackPanel>
+    </DockPanel>
+  </Grid>
+</Window>

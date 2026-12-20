@@ -1,0 +1,408 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ae="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
+        xmlns:controls="clr-namespace:ShaderRipper.App.Controls"
+        xmlns:vm="clr-namespace:ShaderRipper.App.ViewModels"
+        x:Class="ShaderRipper.App.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="ShaderRipper — Unity Shader Decompiler"
+        Width="1360"
+        Height="860"
+        MinWidth="960"
+        MinHeight="600"
+        Background="#121418"
+        DragDrop.AllowDrop="True">
+
+  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+
+    <!-- Top Toolbar -->
+    <Border Grid.Row="0" Background="#1A1D24" BorderBrush="#2A303C" BorderThickness="0,0,0,1" Padding="12,8">
+      <DockPanel LastChildFill="False">
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8">
+          <TextBlock Text="ShaderRipper" FontSize="16" FontWeight="SemiBold" Foreground="#F3F4F6" VerticalAlignment="Center" Margin="0,0,10,0" />
+          <Button Classes="toolbar" Content="Open Files..." Click="OnOpenFilesClick" IsEnabled="{Binding !IsBusy}" />
+          <Button Classes="toolbar" Content="Open Folder..." Click="OnOpenFolderClick" IsEnabled="{Binding !IsBusy}" />
+          <Border Width="1" Background="#303746" Margin="4,2" />
+          <Button Classes="accent" Content="Export Selected..." Click="OnExportSelectedClick" IsEnabled="{Binding HasLoadedShaders}" />
+          <Button Classes="toolbar" Content="Export All..." Click="OnExportAllClick" IsEnabled="{Binding HasLoadedShaders}" />
+        </StackPanel>
+
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+          <Button Classes="toolbar" Content="Load Demo Data" Command="{Binding LoadSampleDataCommand}" IsEnabled="{Binding !IsBusy}" />
+          <Button Classes="toolbar" Content="Settings" Click="OnSettingsClick" />
+          <Button Classes="toolbar" Content="About / Licenses" Click="OnAboutClick" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Startup Tool Warning Banner -->
+    <Border Grid.Row="1"
+            IsVisible="{Binding HasToolWarning}"
+            Background="#3B2A12"
+            BorderBrush="#92400E"
+            BorderThickness="0,0,0,1"
+            Padding="12,8">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Classes="toolbar" Content="Open Settings" Click="OnSettingsClick" Margin="12,0,0,0" />
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <TextBlock Text="⚠" Foreground="#FBBF24" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding ToolWarningMessage}" Foreground="#FDE68A" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Load Error / Empty Result Banner -->
+    <Border Grid.Row="2"
+            IsVisible="{Binding HasLoadBanner}"
+            Background="#3F1D20"
+            BorderBrush="#991B1B"
+            BorderThickness="0,0,0,1"
+            Padding="12,8">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Classes="toolbar" Content="View Log" Command="{Binding OpenLogTabCommand}" Margin="12,0,0,0" />
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <TextBlock Text="!" Foreground="#F87171" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding LoadBannerMessage}" Foreground="#FECACA" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Main Body -->
+    <Grid Grid.Row="3">
+
+      <!-- First-launch Drop Zone -->
+      <Border x:Name="DropZoneBorder"
+              IsVisible="{Binding !HasAttemptedLoad}"
+              Margin="40"
+              CornerRadius="12"
+              Background="#181C23"
+              BorderBrush="#3B4252"
+              BorderThickness="2"
+              Padding="36">
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14" MaxWidth="560">
+          <TextBlock Text="Drop Unity AssetBundles or Build Folders Here"
+                     FontSize="22"
+                     FontWeight="SemiBold"
+                     Foreground="#F3F4F6"
+                     HorizontalAlignment="Center" />
+          <TextBlock Text="Supports .bundle, .unity3d, .assets, .resS, CAB-* files, or entire extracted game folders.&#x0a;Drag and drop anywhere onto this window."
+                     FontSize="13"
+                     Foreground="#9CA3AF"
+                     TextAlignment="Center"
+                     TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10" Margin="0,8,0,0">
+            <Button Classes="accent" Content="Open Files..." Click="OnOpenFilesClick" IsEnabled="{Binding !IsBusy}" />
+            <Button Classes="toolbar" Content="Open Folder..." Click="OnOpenFolderClick" IsEnabled="{Binding !IsBusy}" />
+            <Button Classes="toolbar" Content="Load Demo Data" Command="{Binding LoadSampleDataCommand}" IsEnabled="{Binding !IsBusy}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- Two-Pane Workspace -->
+      <Grid IsVisible="{Binding HasAttemptedLoad}" ColumnDefinitions="360,4,*">
+
+        <!-- Left Pane: Search + Shader List -->
+        <Border Grid.Column="0" Background="#161920" BorderBrush="#2A303C" BorderThickness="0,0,1,0">
+          <Grid RowDefinitions="Auto,Auto,*">
+            <TextBox Grid.Row="0"
+                     Margin="10,10,10,6"
+                     Watermark="Search shaders or Unity version..."
+                     Text="{Binding SearchQuery, Mode=TwoWay}"
+                     Background="#1E232D"
+                     Foreground="#E5E7EB"
+                     BorderBrush="#333B48" />
+
+            <DockPanel Grid.Row="1" Margin="10,0,10,8">
+              <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="6">
+                <Button Classes="toolbar" Content="All" Padding="8,3" FontSize="11" Command="{Binding SelectAllCommand}" />
+                <Button Classes="toolbar" Content="None" Padding="8,3" FontSize="11" Command="{Binding SelectNoneCommand}" />
+              </StackPanel>
+              <TextBlock DockPanel.Dock="Right"
+                         VerticalAlignment="Center"
+                         FontSize="11"
+                         Foreground="#9CA3AF"
+                         Text="{Binding FilteredShaders.Count, StringFormat='{}{0} shader(s)'}" />
+            </DockPanel>
+
+            <Grid Grid.Row="2">
+              <TextBlock Text="No shaders loaded for this input.&#x0a;Check the Log tab or drop another file/folder."
+                         IsVisible="{Binding !HasLoadedShaders}"
+                         Foreground="#9CA3AF"
+                         TextWrapping="Wrap"
+                         TextAlignment="Center"
+                         HorizontalAlignment="Center"
+                         VerticalAlignment="Center"
+                         Margin="16" />
+              <ListBox IsVisible="{Binding HasLoadedShaders}"
+                       ItemsSource="{Binding FilteredShaders}"
+                       SelectedItem="{Binding SelectedShader, Mode=TwoWay}"
+                       Background="Transparent"
+                       BorderThickness="0">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:ShaderItemViewModel">
+                  <Grid ColumnDefinitions="Auto,Auto,*" Margin="4,4">
+                    <CheckBox Grid.Column="0"
+                              IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                              VerticalAlignment="Center"
+                              Margin="0,0,6,0" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding StatusIcon}"
+                               Foreground="{Binding StatusBrush}"
+                               FontWeight="Bold"
+                               FontSize="14"
+                               Width="18"
+                               TextAlignment="Center"
+                               VerticalAlignment="Center"
+                               Margin="0,0,6,0" />
+                    <StackPanel Grid.Column="2" Spacing="3">
+                      <TextBlock Text="{Binding Name}"
+                                 Foreground="#F3F4F6"
+                                 FontWeight="Medium"
+                                 TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding MetadataSummary}"
+                                 Foreground="#9CA3AF"
+                                 FontSize="11"
+                                 TextTrimming="CharacterEllipsis" />
+                      <StackPanel Orientation="Horizontal">
+                        <Border Classes="badge"
+                                Background="{Binding OriginBadgeBrush}"
+                                ToolTip.Tip="{Binding OriginTooltip}">
+                          <TextBlock Text="{Binding OriginBadgeText}" FontSize="10" FontWeight="SemiBold" Foreground="#F9FAFB" />
+                        </Border>
+                        <Border Classes="badge" Background="#1E3A8A" IsVisible="{Binding HasDx}">
+                          <TextBlock Text="DX" FontSize="10" FontWeight="SemiBold" Foreground="#DBEAFE" />
+                        </Border>
+                        <Border Classes="badge" Background="#581C87" IsVisible="{Binding HasVk}">
+                          <TextBlock Text="VK" FontSize="10" FontWeight="SemiBold" Foreground="#F3E8FF" />
+                        </Border>
+                        <Border Classes="badge" Background="#065F46" IsVisible="{Binding HasGl}">
+                          <TextBlock Text="GL" FontSize="10" FontWeight="SemiBold" Foreground="#D1FAE5" />
+                        </Border>
+                        <Border Classes="badge" Background="#0F766E" IsVisible="{Binding HasGles}">
+                          <TextBlock Text="GLES" FontSize="10" FontWeight="SemiBold" Foreground="#CCFBF1" />
+                        </Border>
+                        <Border Classes="badge" Background="#374151" IsVisible="{Binding HasMetal}">
+                          <TextBlock Text="Metal" FontSize="10" FontWeight="SemiBold" Foreground="#F3F4F6" />
+                        </Border>
+                        <Border Classes="badge" Background="#7F1D1D" IsVisible="{Binding HasConsole}">
+                          <TextBlock Text="Console" FontSize="10" FontWeight="SemiBold" Foreground="#FEE2E2" />
+                        </Border>
+                      </StackPanel>
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+              </ListBox>
+            </Grid>
+          </Grid>
+        </Border>
+
+        <GridSplitter Grid.Column="1" Background="#222731" ResizeDirection="Columns" />
+
+        <!-- Right Pane: ShaderLab / Programs / Log Tabs -->
+        <TabControl Grid.Column="2"
+                    SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}"
+                    Background="#121418"
+                    Padding="0">
+
+          <!-- Tab 1: ShaderLab -->
+          <TabItem Header="ShaderLab">
+            <Grid RowDefinitions="Auto,*">
+              <Border Grid.Row="0" Background="#181C24" BorderBrush="#2A303C" BorderThickness="0,0,0,1" Padding="10,6">
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <ProgressBar IsIndeterminate="True"
+                                 IsVisible="{Binding SelectedShader.IsConvertingShaderLab, FallbackValue=False}"
+                                 Width="80"
+                                 Height="4"
+                                 VerticalAlignment="Center" />
+                    <TextBlock Text="Converting..."
+                               IsVisible="{Binding SelectedShader.IsConvertingShaderLab, FallbackValue=False}"
+                               Foreground="#93C5FD"
+                               FontSize="11"
+                               VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding SelectedShader.UnityVersion}"
+                               Foreground="#9CA3AF"
+                               FontSize="12"
+                               VerticalAlignment="Center" />
+                  </StackPanel>
+                  <TextBlock DockPanel.Dock="Left"
+                             Text="{Binding SelectedShader.Name, FallbackValue='No shader selected'}"
+                             Foreground="#E5E7EB"
+                             FontWeight="SemiBold"
+                             VerticalAlignment="Center" />
+                </DockPanel>
+              </Border>
+              <ae:TextEditor Grid.Row="1"
+                             IsReadOnly="True"
+                             ShowLineNumbers="True"
+                             FontFamily="Cascadia Code, Consolas, Courier New, monospace"
+                             FontSize="13"
+                             Background="#121418"
+                             Foreground="#D4D4D4"
+                             controls:TextEditorBehavior.UseHlslHighlighting="True"
+                             controls:TextEditorBehavior.BindableText="{Binding SelectedShader.ReconstructedShaderLab}" />
+            </Grid>
+          </TabItem>
+
+          <!-- Tab 2: Programs -->
+          <TabItem Header="Programs">
+            <Grid RowDefinitions="180,4,*">
+              <Border Grid.Row="0" Background="#161920" BorderBrush="#2A303C" BorderThickness="0,0,0,1">
+                <ListBox ItemsSource="{Binding SelectedShader.Variants}"
+                         SelectedItem="{Binding SelectedVariant, Mode=TwoWay}"
+                         Background="Transparent"
+                         BorderThickness="0">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ProgramVariantViewModel">
+                      <DockPanel Margin="4,2">
+                        <Border DockPanel.Dock="Right" CornerRadius="4" Padding="6,1" Background="#252A34">
+                          <TextBlock Text="{Binding StatusBadge}" FontSize="11" Foreground="#D1D5DB" />
+                        </Border>
+                        <TextBlock Text="{Binding DisplayTitle}" Foreground="#E5E7EB" VerticalAlignment="Center" />
+                      </DockPanel>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </Border>
+
+              <GridSplitter Grid.Row="1" Background="#222731" ResizeDirection="Rows" />
+
+              <Grid Grid.Row="2" RowDefinitions="Auto,Auto,*">
+                <Border Grid.Row="0"
+                        Background="#181C24"
+                        BorderBrush="#2A303C"
+                        BorderThickness="0,0,0,1"
+                        Padding="10,5">
+                  <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <ProgressBar IsIndeterminate="True"
+                                   IsVisible="{Binding SelectedVariant.IsConverting, FallbackValue=False}"
+                                   Width="80"
+                                   Height="4"
+                                   VerticalAlignment="Center" />
+                      <TextBlock Text="Converting..."
+                                 IsVisible="{Binding SelectedVariant.IsConverting, FallbackValue=False}"
+                                 Foreground="#93C5FD"
+                                 FontSize="11"
+                                 VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding SelectedVariant.SelectionInfo, FallbackValue=''}"
+                               Foreground="#9CA3AF"
+                               FontSize="11"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" />
+                  </DockPanel>
+                </Border>
+
+                <Border Grid.Row="1"
+                        IsVisible="{Binding SelectedVariant.HasWarnings, FallbackValue=False}"
+                        Background="#3B2A12"
+                        BorderBrush="#92400E"
+                        BorderThickness="0,0,0,1"
+                        Padding="10,6">
+                  <TextBlock Text="{Binding SelectedVariant.WarningsText}" Foreground="#FDE68A" FontSize="12" TextWrapping="Wrap" />
+                </Border>
+
+                <Grid Grid.Row="2" ColumnDefinitions="*,4,*">
+                  <Grid Grid.Column="0" RowDefinitions="Auto,*">
+                    <Border Grid.Row="0" Background="#181C24" BorderBrush="#2A303C" BorderThickness="0,0,0,1" Padding="8,5">
+                      <TextBlock Text="Converted HLSL" FontWeight="SemiBold" FontSize="12" Foreground="#93C5FD" />
+                    </Border>
+                    <ae:TextEditor Grid.Row="1"
+                                   IsReadOnly="True"
+                                   ShowLineNumbers="True"
+                                   FontFamily="Cascadia Code, Consolas, Courier New, monospace"
+                                   FontSize="12.5"
+                                   Background="#121418"
+                                   Foreground="#D4D4D4"
+                                   controls:TextEditorBehavior.UseHlslHighlighting="True"
+                                   controls:TextEditorBehavior.BindableText="{Binding SelectedVariant.ConvertedHlsl}" />
+                  </Grid>
+
+                  <GridSplitter Grid.Column="1" Background="#222731" ResizeDirection="Columns" />
+
+                  <Grid Grid.Column="2" RowDefinitions="Auto,*">
+                    <Border Grid.Row="0" Background="#181C24" BorderBrush="#2A303C" BorderThickness="0,0,0,1" Padding="8,5">
+                      <TextBlock Text="Raw Source / Disassembly" FontWeight="SemiBold" FontSize="12" Foreground="#A7F3D0" />
+                    </Border>
+                    <ae:TextEditor Grid.Row="1"
+                                   IsReadOnly="True"
+                                   ShowLineNumbers="True"
+                                   FontFamily="Cascadia Code, Consolas, Courier New, monospace"
+                                   FontSize="12.5"
+                                   Background="#121418"
+                                   Foreground="#CBD5E1"
+                                   controls:TextEditorBehavior.UseHlslHighlighting="False"
+                                   controls:TextEditorBehavior.BindableText="{Binding SelectedVariant.RawDisassembly}" />
+                  </Grid>
+                </Grid>
+              </Grid>
+            </Grid>
+          </TabItem>
+
+          <!-- Tab 3: Log -->
+          <TabItem Header="Log">
+            <Grid RowDefinitions="Auto,*">
+              <Border Grid.Row="0" Background="#181C24" BorderBrush="#2A303C" BorderThickness="0,0,0,1" Padding="10,6">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Classes="toolbar" Content="Clear Log" Padding="10,3" FontSize="11" Command="{Binding ClearLogCommand}" />
+                  <TextBlock Text="{Binding LogFilePath, StringFormat='Log file: {0}'}"
+                             Foreground="#9CA3AF"
+                             FontSize="11"
+                             VerticalAlignment="Center"
+                             TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+              </Border>
+              <ListBox Grid.Row="1"
+                       ItemsSource="{Binding LogEntries}"
+                       Background="#121418"
+                       BorderThickness="0">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:LogEntryViewModel">
+                    <TextBlock Text="{Binding FormattedLine}"
+                               Foreground="{Binding LevelBrush}"
+                               FontFamily="Cascadia Code, Consolas, Courier New, monospace"
+                               FontSize="12"
+                               TextWrapping="Wrap" />
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </Grid>
+          </TabItem>
+
+        </TabControl>
+      </Grid>
+    </Grid>
+
+    <!-- Bottom Status & Progress Bar -->
+    <Border Grid.Row="4" Background="#1A1D24" BorderBrush="#2A303C" BorderThickness="0,1,0,0" Padding="12,6">
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <TextBlock Grid.Column="0"
+                   Text="{Binding StatusMessage}"
+                   Foreground="#D1D5DB"
+                   FontSize="12"
+                   VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" />
+        <ProgressBar Grid.Column="1"
+                     IsVisible="{Binding IsBusy}"
+                     Minimum="0"
+                     Maximum="{Binding ProgressMax}"
+                     Value="{Binding ProgressValue}"
+                     IsIndeterminate="{Binding ProgressIsIndeterminate}"
+                     Width="200"
+                     Height="10"
+                     Margin="12,0"
+                     VerticalAlignment="Center" />
+        <Button Grid.Column="2"
+                Classes="toolbar"
+                Content="Cancel"
+                Padding="10,3"
+                FontSize="11"
+                IsVisible="{Binding IsBusy}"
+                Command="{Binding CancelOperationCommand}" />
+      </Grid>
+    </Border>
+
+  </Grid>
+</Window>
